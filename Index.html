@@ -1,0 +1,2061 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sách Nói PDF Thông Minh — Smart PDF Audiobook Studio & Reader</title>
+  <!-- Font Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- PDF.js 3.11.174 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <style id="app-styles">
+    * {
+      box-sizing: border-box;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      height: 100%;
+      overflow-x: hidden;
+    }
+
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.5);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.8);
+    }
+
+    /* Reader Mode Styles */
+    .reader-bg {
+      background-color: #2b2d30;
+    }
+    .pdf-page-wrapper {
+      position: relative;
+      margin: 16px auto;
+      background: #ffffff;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+      border-radius: 3px;
+      overflow: hidden;
+      transition: width 0.12s ease, height 0.12s ease;
+    }
+    .pdf-page-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .pdf-overlay-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .pdf-hitbox {
+      position: absolute;
+      pointer-events: auto;
+      cursor: pointer;
+      border-radius: 2px;
+      transition: background-color 0.15s ease;
+      background-color: transparent;
+    }
+    .pdf-hitbox:hover {
+      background-color: rgba(59, 130, 246, 0.18);
+    }
+    .pdf-hitbox.active-highlight {
+      background-color: rgba(255, 224, 66, 0.48);
+      mix-blend-mode: multiply;
+      box-shadow: 0 0 0 1px rgba(234, 179, 8, 0.35);
+    }
+    .pdf-page-placeholder {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #94a3b8;
+      font-size: 13px;
+      background: #f8fafc;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* YouTube-style Draggable Subtitle Box */
+    #subtitle-box {
+      position: fixed;
+      z-index: 50;
+      max-width: min(760px, 92vw);
+      min-width: 260px;
+      background: rgba(15, 17, 21, 0.86);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: #ffffff;
+      border-radius: 12px;
+      padding: 12px 18px 14px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.12);
+      cursor: grab;
+      user-select: none;
+      touch-action: none;
+      transition: opacity 0.2s ease;
+    }
+    #subtitle-box:active {
+      cursor: grabbing;
+    }
+    #subtitle-controls {
+      opacity: 0;
+      transition: opacity 0.18s ease;
+    }
+    #subtitle-box:hover #subtitle-controls,
+    #subtitle-box.show-controls #subtitle-controls {
+      opacity: 1;
+    }
+
+    /* Range Slider Styling */
+    input[type="range"].audio-range {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"].audio-range::-webkit-slider-runnable-track {
+      height: 5px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.22);
+    }
+    input[type="range"].audio-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #facc15;
+      margin-top: -4.5px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.5);
+      transition: transform 0.12s ease;
+    }
+    input[type="range"].audio-range::-webkit-slider-thumb:hover {
+      transform: scale(1.2);
+    }
+
+    /* Dropzone active state */
+    .dropzone-active {
+      border-color: #2563eb !important;
+      background-color: #eff6ff !important;
+    }
+
+    /* Toast animation */
+    @keyframes toastIn {
+      from { opacity: 0; transform: translate(-50%, 14px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .toast-animate {
+      animation: toastIn 0.22s ease forwards;
+    }
+  </style>
+</head>
+<body class="h-full flex flex-col">
+
+  <!-- ==================== GLOBAL TOPBAR (STUDIO MODE) ==================== -->
+  <header id="studio-topbar" class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200 px-4 py-2.5 flex items-center justify-between gap-3">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+        </svg>
+      </div>
+      <div class="min-w-0">
+        <h1 class="text-sm sm:text-base font-bold text-slate-900 truncate">Sách Nói PDF Thông Minh</h1>
+        <p class="text-[11px] text-slate-500 hidden sm:block truncate">Smart PDF Audiobook Studio & Reader</p>
+      </div>
+    </div>
+
+    <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/80 shrink-0">
+      <button id="tab-studio" onclick="switchMode('studio')" class="px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white text-blue-700 shadow-sm transition">
+        Studio Thiết Lập
+      </button>
+      <button id="tab-reader" onclick="openReaderFromStudio()" class="px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition">
+        Đọc Sách Nói
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== CHẾ ĐỘ 1: STUDIO ==================== -->
+  <main id="studio-view" class="flex-1 overflow-y-auto py-6 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-5xl mx-auto space-y-6 pb-16">
+
+      <!-- Banner giới thiệu ngắn -->
+      <div class="bg-gradient-to-r from-slate-900 via-blue-950 to-indigo-950 text-white rounded-2xl p-5 sm:p-6 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider bg-blue-500/20 text-blue-200 px-2.5 py-1 rounded-full border border-blue-400/25 mb-2">
+            Quy trình 3 bước khép kín
+          </span>
+          <h2 class="text-lg sm:text-xl font-bold">Biến PDF + Audio thành Sách Nói Thông Minh</h2>
+          <p class="text-xs sm:text-sm text-slate-300 mt-1 max-w-2xl">
+            Giữ nguyên giao diện PDF gốc, tự động highlight chữ theo giọng đọc, bấm vào chữ để nhảy audio, phụ đề tiếng Việt kéo thả và xuất thành 1 file HTML độc lập.
+          </p>
+        </div>
+        <button onclick="loadSampleData()" class="shrink-0 px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-semibold text-xs sm:text-sm shadow transition flex items-center justify-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+          Nạp dữ liệu mẫu (Les Misérables)
+        </button>
+      </div>
+
+      <!-- BƯỚC 1: NHẬP 3 THÀNH PHẦN ĐẦU VÀO -->
+      <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2 bg-slate-50/70">
+          <div class="flex items-center gap-3">
+            <span class="w-7 h-7 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center">1</span>
+            <div>
+              <h3 class="font-bold text-slate-900 text-sm sm:text-base">Nhập 3 thành phần đầu vào</h3>
+              <p class="text-xs text-slate-500">Tải file PDF sách, file Audio đọc sách và bản thời lượng / dịch thô</p>
+            </div>
+          </div>
+          <span id="step1-status" class="text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">Chưa đủ dữ liệu</span>
+        </div>
+
+        <div class="p-5 space-y-5">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- 1.1 File PDF -->
+            <div class="border border-slate-200 rounded-xl p-4 bg-slate-50/40 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between mb-2">
+                  <label class="text-sm font-semibold text-slate-800 flex items-center gap-1.5">
+                    <span class="text-red-500">📄</span> 1. File PDF sách (.pdf)
+                  </label>
+                  <span id="pdf-meta-badge" class="text-[11px] font-medium text-slate-500">Chưa chọn</span>
+                </div>
+                <div id="pdf-dropzone" class="border-2 border-dashed border-slate-300 rounded-xl p-5 text-center cursor-pointer hover:border-blue-400 hover:bg-blue-50/30 transition">
+                  <input type="file" id="pdf-file-input" accept=".pdf,application/pdf" class="hidden" />
+                  <p class="text-xs sm:text-sm font-medium text-slate-700">Kéo thả file PDF vào đây hoặc <span class="text-blue-600 underline">chọn file</span></p>
+                  <p id="pdf-filename-display" class="text-xs text-slate-500 mt-1 truncate">Hỗ trợ sách nhiều trang (PDF.js 3.11.174)</p>
+                </div>
+              </div>
+
+              <!-- Chọn khoảng trang đối chiếu AI -->
+              <div id="pdf-page-range-box" class="mt-3 pt-3 border-t border-slate-200/80 hidden">
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span class="font-medium text-slate-700">Khoảng trang đối chiếu AI:</span>
+                  <div class="flex items-center gap-1.5">
+                    <span>Từ</span>
+                    <input type="number" id="ai-page-from" min="1" value="1" class="w-16 px-2 py-1 border border-slate-300 rounded-lg text-center font-semibold text-slate-800 focus:ring-2 focus:ring-blue-500 outline-none" />
+                    <span>đến</span>
+                    <input type="number" id="ai-page-to" min="1" value="60" class="w-16 px-2 py-1 border border-slate-300 rounded-lg text-center font-semibold text-slate-800 focus:ring-2 focus:ring-blue-500 outline-none" />
+                    <span id="pdf-total-pages-hint" class="text-slate-500">/ 0 trang</span>
+                  </div>
+                </div>
+                <p id="pdf-extract-status" class="text-[11px] text-emerald-700 mt-1.5"></p>
+              </div>
+            </div>
+
+            <!-- 1.2 File Audio -->
+            <div class="border border-slate-200 rounded-xl p-4 bg-slate-50/40 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between mb-2">
+                  <label class="text-sm font-semibold text-slate-800 flex items-center gap-1.5">
+                    <span class="text-indigo-500">🎧</span> 2. File Audio đọc sách (.mp3, .wav, .m4a, .ogg)
+                  </label>
+                  <span id="audio-meta-badge" class="text-[11px] font-medium text-slate-500">Chưa chọn</span>
+                </div>
+                <div id="audio-dropzone" class="border-2 border-dashed border-slate-300 rounded-xl p-5 text-center cursor-pointer hover:border-blue-400 hover:bg-blue-50/30 transition">
+                  <input type="file" id="audio-file-input" accept="audio/*,.mp3,.wav,.m4a,.ogg" class="hidden" />
+                  <p class="text-xs sm:text-sm font-medium text-slate-700">Kéo thả file Audio vào đây hoặc <span class="text-blue-600 underline">chọn file</span></p>
+                  <p id="audio-filename-display" class="text-xs text-slate-500 mt-1 truncate">Tự động đọc tổng thời lượng để đồng bộ</p>
+                </div>
+              </div>
+
+              <!-- Trình phát nghe thử nhỏ -->
+              <div id="audio-preview-box" class="mt-3 pt-3 border-t border-slate-200/80 hidden">
+                <audio id="studio-audio-preview" controls class="w-full h-9 rounded-lg"></audio>
+              </div>
+            </div>
+          </div>
+
+          <!-- 1.3 Bản thời lượng & dịch thô -->
+          <div class="border border-slate-200 rounded-xl p-4 bg-slate-50/40">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <label class="text-sm font-semibold text-slate-800 flex items-center gap-1.5">
+                <span class="text-amber-500">📝</span> 3. Bản thời lượng & dịch thô (TXT / JSON)
+              </label>
+              <div class="flex items-center gap-2">
+                <label class="cursor-pointer px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-xs font-medium text-slate-700 transition">
+                  Tải file .txt / .json
+                  <input type="file" id="raw-json-file-input" accept=".txt,.json,application/json,text/plain" class="hidden" />
+                </label>
+                <button onclick="loadSampleData()" class="px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 hover:bg-amber-100 text-xs font-medium text-amber-800 transition">
+                  Nạp mẫu Les Misérables
+                </button>
+              </div>
+            </div>
+            <textarea id="raw-json-input" rows="5" placeholder='Dán mảng JSON vào đây, ví dụ: [{"from_i":0,"to_i":4,"speaker":"Narrateur","fr":"...","vi":"..."}] hoặc có trường start/end (giây)...' class="w-full rounded-xl border border-slate-300 bg-white p-3 text-xs font-mono text-slate-800 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"></textarea>
+            <div id="raw-json-analysis" class="mt-2 text-xs text-slate-600 flex flex-wrap items-center gap-2">
+              <span>Hỗ trợ cả <code class="bg-slate-200/70 px-1 rounded">start/end</code> (giây) và <code class="bg-slate-200/70 px-1 rounded">from_i/to_i</code> (tự động nội suy tỷ lệ theo tổng thời lượng audio).</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- BƯỚC 2: TẠO & COPY LỆNH CHO AI CHATBOT -->
+      <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2 bg-slate-50/70">
+          <div class="flex items-center gap-3">
+            <span class="w-7 h-7 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center">2</span>
+            <div>
+              <h3 class="font-bold text-slate-900 text-sm sm:text-base">Tạo & Copy lệnh cho AI Chatbot phân tích tương thích</h3>
+              <p class="text-xs text-slate-500">AI sẽ đối chiếu PDF với bản dịch thô, sửa lỗi nghe nhầm và gắn chính xác số trang + <code class="text-indigo-600">pdf_text</code></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="p-5 space-y-4">
+          <div class="flex flex-wrap items-center gap-3">
+            <button onclick="generateAndCopyAIPrompt()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs sm:text-sm shadow-sm transition flex items-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg>
+              Tạo & Copy Lệnh cho AI Chatbot
+            </button>
+            <button onclick="downloadAIPromptTxt()" class="px-4 py-2.5 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition flex items-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+              Tải lệnh (.txt)
+            </button>
+            <span id="prompt-char-count" class="text-xs text-slate-500 ml-auto"></span>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1.5">Xem trước nội dung lệnh gửi AI Chatbot:</label>
+            <textarea id="ai-prompt-preview" rows="6" readonly placeholder="Nhấn 'Tạo & Copy Lệnh cho AI Chatbot' để tự động tổng hợp văn bản PDF (theo khoảng trang đã chọn) cùng dữ liệu JSON/TXT..." class="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs font-mono text-slate-700 outline-none"></textarea>
+          </div>
+        </div>
+      </section>
+
+      <!-- BƯỚC 3: NHẬP JSON THÀNH PHẨM TỪ AI & XUẤT SÁCH NÓI -->
+      <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2 bg-slate-50/70">
+          <div class="flex items-center gap-3">
+            <span class="w-7 h-7 rounded-full bg-emerald-600 text-white text-xs font-bold flex items-center justify-center">3</span>
+            <div>
+              <h3 class="font-bold text-slate-900 text-sm sm:text-base">Nhập kết quả từ AI & Xuất Sách Nói</h3>
+              <p class="text-xs text-slate-500">Dán JSON thành phẩm từ AI (hoặc để trống để dùng trực tiếp dữ liệu Bước 1 bằng fuzzy matching)</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="text-xs font-semibold text-slate-700">Kết quả TXT / JSON thành phẩm từ AI Chatbot:</label>
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="autoExtractJSONFromAI()" class="px-3 py-1.5 rounded-lg bg-blue-50 border border-blue-200 hover:bg-blue-100 text-xs font-medium text-blue-700 transition">
+                Tự động trích xuất JSON (bỏ ```json)
+              </button>
+              <label class="cursor-pointer px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-xs font-medium text-slate-700 transition">
+                Tải file .txt / .json
+                <input type="file" id="final-json-file-input" accept=".txt,.json,application/json,text/plain" class="hidden" />
+              </label>
+            </div>
+          </div>
+
+          <textarea id="final-json-input" rows="6" placeholder="Dán toàn bộ câu trả lời của AI Chatbot hoặc mảng JSON thành phẩm vào đây..." class="w-full rounded-xl border border-slate-300 bg-white p-3 text-xs font-mono text-slate-800 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none"></textarea>
+
+          <!-- Kết quả kiểm tra tương thích -->
+          <div id="compatibility-report" class="hidden rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 text-xs text-emerald-900"></div>
+
+          <!-- Cảnh báo dung lượng lớn khi xuất HTML -->
+          <div id="large-file-warning" class="hidden rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-900 space-y-2">
+            <div class="font-bold flex items-center gap-1.5">
+              <span>⚠️</span> Tổng dung lượng PDF + Audio vượt quá 100MB (<span id="total-size-mb"></span> MB)
+            </div>
+            <p>Việc nhúng trực tiếp Base64 vào 1 file HTML duy nhất có thể tốn nhiều RAM trên trình duyệt khi mở. Bạn vẫn có thể thử xuất file độc lập, hoặc chọn <strong>Xuất HTML gọn nhẹ</strong> (nhúng sẵn dữ liệu JSON & trình đọc, khi mở chỉ cần chọn lại file PDF/Audio cục bộ).</p>
+            <button onclick="exportStandaloneHTML(true)" class="px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold transition">
+              Xuất file HTML gọn nhẹ (Chọn lại file cục bộ)
+            </button>
+          </div>
+
+          <!-- Thanh nút hành động chính -->
+          <div class="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-100">
+            <button onclick="runCompatibilityCheck()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs sm:text-sm transition flex items-center gap-2">
+              <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              Kiểm tra tương thích ngay
+            </button>
+
+            <button onclick="openReaderFromStudio()" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs sm:text-sm shadow-sm transition flex items-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              Mở Đọc Sách Nói Ngay
+            </button>
+
+            <button onclick="exportStandaloneHTML(false)" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs sm:text-sm shadow-sm transition flex items-center gap-2 ml-auto">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+              Tạo & Tải 1 File Sách Nói Độc Lập (.html)
+            </button>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- ==================== CHẾ ĐỘ 2: ĐỌC SÁCH NÓI THÔNG MINH ==================== -->
+  <div id="reader-view" class="hidden fixed inset-0 z-30 flex flex-col reader-bg text-slate-100">
+
+    <!-- Thanh công cụ trên cùng gọn nhẹ (PDF Viewer Toolbar) -->
+    <div class="h-12 bg-[#1e1f22] border-b border-white/10 px-2 sm:px-4 flex items-center justify-between gap-2 shrink-0 z-30">
+      <!-- Trái: Quay lại Studio + Tên tài liệu -->
+      <div class="flex items-center gap-2 min-w-0">
+        <button id="btn-back-studio" onclick="switchMode('studio')" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-medium text-white flex items-center gap-1.5 shrink-0 transition" title="Quay lại Studio">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+          <span class="hidden sm:inline">Studio</span>
+        </button>
+        <span id="reader-doc-title" class="text-xs sm:text-sm font-semibold text-slate-200 truncate max-w-[140px] sm:max-w-[240px]">Chưa có tài liệu</span>
+      </div>
+
+      <!-- Giữa: Điều hướng trang & Zoom -->
+      <div class="flex items-center gap-1 sm:gap-2">
+        <div class="flex items-center bg-white/10 rounded-lg p-0.5">
+          <button onclick="goToPage(state.currentPage - 1)" class="p-1.5 hover:bg-white/10 rounded-md transition" title="Trang trước">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+          </button>
+          <div class="flex items-center px-1 text-xs">
+            <input id="page-input" type="number" min="1" value="1" onchange="goToPage(parseInt(this.value, 10))" class="w-10 bg-transparent text-center font-semibold text-white outline-none border-b border-white/20 focus:border-amber-400" />
+            <span class="text-slate-400 ml-1">/ <span id="reader-total-pages">0</span></span>
+          </div>
+          <button onclick="goToPage(state.currentPage + 1)" class="p-1.5 hover:bg-white/10 rounded-md transition" title="Trang sau">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+          </button>
+        </div>
+
+        <div class="hidden md:flex items-center bg-white/10 rounded-lg p-0.5">
+          <button onclick="changeZoom(-0.15)" class="px-2 py-1 hover:bg-white/10 rounded-md text-xs font-bold" title="Thu nhỏ">−</button>
+          <span id="zoom-display" class="px-1.5 text-xs font-medium min-w-[46px] text-center">100%</span>
+          <button onclick="changeZoom(0.15)" class="px-2 py-1 hover:bg-white/10 rounded-md text-xs font-bold" title="Phóng to">+</button>
+          <button onclick="fitPageWidth()" class="px-2 py-1 hover:bg-white/10 rounded-md text-[11px] text-slate-300 border-l border-white/10" title="Vừa chiều rộng">Vừa trang</button>
+        </div>
+      </div>
+
+      <!-- Phải: Tự cuộn, Phụ đề, Đồng bộ, Xuất HTML -->
+      <div class="flex items-center gap-1 sm:gap-1.5 relative">
+        <button id="btn-autoscroll" onclick="toggleAutoScroll()" class="px-2.5 py-1.5 rounded-lg bg-amber-400/20 text-amber-300 border border-amber-400/30 text-xs font-medium transition" title="Tự cuộn theo giọng đọc">
+          <span class="hidden lg:inline">Tự cuộn</span>
+          <span class="lg:hidden">Cuộn</span>
+        </button>
+
+        <button id="btn-toggle-sub" onclick="toggleSubtitles()" class="px-2.5 py-1.5 rounded-lg bg-blue-500/20 text-blue-300 border border-blue-400/30 text-xs font-medium transition" title="Bật/tắt phụ đề tiếng Việt">
+          Phụ đề
+        </button>
+
+        <button id="btn-sync-popover" onclick="toggleSyncPopover()" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 text-xs font-medium transition" title="Đồng bộ / Lệch giây">
+          Sync
+        </button>
+
+        <button id="btn-reader-export" onclick="exportStandaloneHTML(false)" class="hidden sm:flex px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold items-center gap-1 transition" title="Xuất 1 file sách nói độc lập (.html)">
+          <span>Xuất .html</span>
+        </button>
+
+        <!-- Popover Đồng bộ / Offset -->
+        <div id="sync-popover" class="hidden absolute right-0 top-11 w-72 bg-[#1e1f22] border border-white/15 rounded-xl shadow-2xl p-4 z-50 text-xs space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-white">Đồng bộ thời gian (Sync)</span>
+            <button onclick="toggleSyncPopover(false)" class="text-slate-400 hover:text-white">✕</button>
+          </div>
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-slate-300">
+              <span>Độ lệch (Offset):</span>
+              <span id="sync-offset-val" class="font-mono font-bold text-amber-400">0.0s</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button onclick="adjustSyncOffset(-0.5)" class="flex-1 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 font-semibold">-0.5s</button>
+              <button onclick="adjustSyncOffset(-0.1)" class="flex-1 py-1.5 rounded-lg bg-white/10 hover:bg-white/20">-0.1s</button>
+              <button onclick="resetSyncOffset()" class="px-2 py-1.5 rounded-lg bg-white/5 hover:bg-white/15 text-slate-400">0</button>
+              <button onclick="adjustSyncOffset(0.1)" class="flex-1 py-1.5 rounded-lg bg-white/10 hover:bg-white/20">+0.1s</button>
+              <button onclick="adjustSyncOffset(0.5)" class="flex-1 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 font-semibold">+0.5s</button>
+            </div>
+          </div>
+          <div class="pt-2 border-t border-white/10 space-y-2">
+            <p class="text-[11px] text-slate-400 leading-relaxed">
+              Nếu dữ liệu dùng chỉ số <code class="text-slate-200">from_i/to_i</code> bị lệch dần, hãy dừng đúng lúc giọng đọc tới đoạn đang chọn rồi bấm nút dưới để gắn mốc neo:
+            </p>
+            <button onclick="calibrateAnchorForActiveSegment()" class="w-full py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold transition">
+              Gắn mốc thời gian hiện tại cho đoạn đang chọn
+            </button>
+            <div id="sync-anchor-info" class="text-[11px] text-emerald-400"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Banner nạp lại file cục bộ (chỉ hiện nếu mở file HTML gọn nhẹ) -->
+    <div id="lite-loader-banner" class="hidden bg-amber-500/15 border-b border-amber-400/30 px-4 py-2.5 flex flex-wrap items-center justify-center gap-3 text-xs">
+      <span class="text-amber-200 font-medium">Chế độ HTML gọn nhẹ: Vui lòng chọn lại file PDF & Audio gốc trên máy để bắt đầu đọc:</span>
+      <label class="cursor-pointer px-3 py-1 rounded-lg bg-amber-400 text-slate-950 font-semibold hover:bg-amber-300">
+        Chọn PDF
+        <input type="file" id="lite-pdf-input" accept=".pdf" class="hidden" />
+      </label>
+      <label class="cursor-pointer px-3 py-1 rounded-lg bg-blue-500 text-white font-semibold hover:bg-blue-400">
+        Chọn Audio
+        <input type="file" id="lite-audio-input" accept="audio/*" class="hidden" />
+      </label>
+    </div>
+
+    <!-- Khu vực cuộn trang PDF -->
+    <div id="pdf-scroll-container" class="flex-1 overflow-y-auto overflow-x-auto px-2 sm:px-6 py-4 relative">
+      <div id="pdf-pages-host" class="mx-auto flex flex-col items-center pb-36">
+        <!-- Các trang PDF sẽ được render tại đây -->
+      </div>
+    </div>
+
+    <!-- Hộp Phụ Đề Tiếng Việt Kiểu YouTube (Kéo thả tự do) -->
+    <div id="subtitle-box" style="left: 50%; bottom: 84px; transform: translateX(-50%);">
+      <div id="subtitle-controls" class="flex items-center justify-between gap-2 mb-1.5 pb-1 border-b border-white/10 text-[11px] text-slate-300">
+        <span class="text-slate-400 flex items-center gap-1">
+          <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8h16M4 16h16"/></svg>
+          Kéo để di chuyển
+        </span>
+        <div class="flex items-center gap-1">
+          <button onclick="changeSubFontSize(-2)" class="px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/25 font-semibold" title="Giảm cỡ chữ">A-</button>
+          <button onclick="changeSubFontSize(2)" class="px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/25 font-semibold" title="Tăng cỡ chữ">A+</button>
+          <button onclick="cycleSubOpacity()" class="px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/25" title="Độ trong suốt nền">Nền</button>
+          <button id="btn-sub-fr" onclick="toggleSubFR()" class="px-1.5 py-0.5 rounded bg-blue-500/40 hover:bg-blue-500/60 text-white font-semibold" title="Bật/tắt câu gốc FR">FR</button>
+          <button onclick="toggleSubtitles(false)" class="px-1.5 py-0.5 rounded bg-white/10 hover:bg-red-500/60" title="Ẩn phụ đề">✕</button>
+        </div>
+      </div>
+      <div id="sub-speaker-wrap" class="mb-1 hidden">
+        <span id="sub-speaker" class="inline-block px-2 py-0.5 rounded-md bg-amber-400/20 text-amber-300 border border-amber-400/30 text-[11px] font-semibold tracking-wide"></span>
+      </div>
+      <div id="sub-vi" class="font-medium leading-snug text-white" style="font-size: 18px;">
+        Nhấn Phát hoặc bấm trực tiếp vào dòng chữ trên trang PDF để nghe...
+      </div>
+      <div id="sub-fr" class="mt-1.5 text-slate-300/85 italic leading-snug" style="font-size: 13px;"></div>
+    </div>
+
+    <!-- Thanh điều khiển Audio ở đáy màn hình -->
+    <div class="bg-[#18191c]/95 backdrop-blur border-t border-white/10 px-3 sm:px-5 py-2.5 shrink-0 z-40">
+      <div class="max-w-5xl mx-auto flex flex-col gap-1.5">
+        <!-- Thanh tiến trình -->
+        <div class="flex items-center gap-3">
+          <span id="audio-current-time" class="text-[11px] font-mono text-slate-300 w-11 text-right">00:00</span>
+          <input id="audio-seek-bar" type="range" min="0" max="100" value="0" step="0.1" class="audio-range flex-1" />
+          <span id="audio-duration-time" class="text-[11px] font-mono text-slate-400 w-11">00:00</span>
+        </div>
+
+        <!-- Nút điều khiển -->
+        <div class="flex items-center justify-between gap-2">
+          <!-- Trái: Tốc độ & đoạn hiện tại -->
+          <div class="flex items-center gap-2">
+            <select id="audio-speed" onchange="setPlaybackRate(parseFloat(this.value))" class="bg-white/10 text-slate-200 text-xs font-semibold rounded-lg px-2 py-1 outline-none cursor-pointer">
+              <option value="0.75" class="bg-slate-900">0.75x</option>
+              <option value="1" selected class="bg-slate-900">1.0x</option>
+              <option value="1.25" class="bg-slate-900">1.25x</option>
+              <option value="1.5" class="bg-slate-900">1.5x</option>
+              <option value="2" class="bg-slate-900">2.0x</option>
+            </select>
+            <span id="segment-counter" class="hidden sm:inline text-[11px] text-slate-400 font-mono">Đoạn 0 / 0</span>
+          </div>
+
+          <!-- Giữa: Prev Seg, -5s, Play/Pause, +5s, Next Seg -->
+          <div class="flex items-center gap-1.5 sm:gap-2.5">
+            <button onclick="jumpToSegment(state.activeSegmentIndex - 1, true)" class="p-2 rounded-lg hover:bg-white/10 text-slate-300 transition" title="Đoạn trước">
+              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+            </button>
+            <button onclick="skipAudio(-5)" class="px-2 py-1.5 rounded-lg hover:bg-white/10 text-xs font-semibold text-slate-300 transition" title="Lùi 5 giây (←)">-5s</button>
+            <button id="btn-play-pause" onclick="togglePlayPause()" class="w-10 h-10 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 flex items-center justify-center shadow-lg transition" title="Phát / Tạm dừng (Space)">
+              <svg id="icon-play" class="w-5 h-5 ml-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+              <svg id="icon-pause" class="w-5 h-5 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+            </button>
+            <button onclick="skipAudio(5)" class="px-2 py-1.5 rounded-lg hover:bg-white/10 text-xs font-semibold text-slate-300 transition" title="Tiến 5 giây (→)">+5s</button>
+            <button onclick="jumpToSegment(state.activeSegmentIndex + 1, true)" class="p-2 rounded-lg hover:bg-white/10 text-slate-300 transition" title="Đoạn sau">
+              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+            </button>
+          </div>
+
+          <!-- Phải: Âm lượng -->
+          <div class="flex items-center gap-2">
+            <button onclick="toggleMute()" id="btn-mute" class="p-1.5 rounded-lg hover:bg-white/10 text-slate-300" title="Tắt/Bật tiếng">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/></svg>
+            </button>
+            <input id="audio-volume" type="range" min="0" max="1" step="0.05" value="1" oninput="setVolume(parseFloat(this.value))" class="audio-range w-16 sm:w-20 hidden xs:block sm:block" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Thẻ Audio chính cho trình đọc -->
+    <audio id="reader-audio" preload="auto"></audio>
+  </div>
+
+  <!-- Toast thông báo toàn cục -->
+  <div id="toast-container" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-[100] pointer-events-none"></div>
+
+  <!-- ==================== JAVASCRIPT CHÍNH ==================== -->
+  <script id="app-script">
+    // Thiết lập PDF.js Worker
+    if (typeof pdfjsLib !== 'undefined') {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    // ==================== TRẠNG THÁI ỨNG DỤNG ====================
+    const state = {
+      mode: 'studio', // 'studio' | 'reader'
+      isStandalone: false,
+      pdfDoc: null,
+      pdfFile: null,
+      pdfFileName: '',
+      pdfSizeBytes: 0,
+      pdfBase64: null,
+      totalPages: 0,
+      pageTextCache: new Map(), // pageNum -> { rawText, items }
+
+      audioFile: null,
+      audioFileName: '',
+      audioSizeBytes: 0,
+      audioBase64: null,
+      audioUrl: null,
+      audioDuration: 0,
+
+      segments: [], // [{ idx, from_i, to_i, start, end, speaker, fr, vi, page, pdf_text, timingMode }]
+      timingMode: 'none', // 'seconds' | 'interpolated'
+      maxToI: 1,
+      syncOffset: 0,
+      anchors: [], // [{ unit: from_i, time: seconds }]
+
+      // Reader state
+      currentPage: 1,
+      zoom: 1.15,
+      autoScroll: true,
+      showSubtitles: true,
+      showSubFR: true,
+      subFontSize: 18,
+      subOpacityIndex: 0,
+      activeSegmentIndex: -1,
+      renderedPages: new Set(),
+      pageOverlaysMapped: new Set(),
+      segmentBoxesByPage: new Map(), // pageNum -> [{ segIdx, x, y, w, h }]
+      intersectionObserver: null,
+      lastSavedTime: 0
+    };
+
+    const SUB_OPACITIES = [0.86, 0.96, 0.65];
+
+    // ==================== DỮ LIỆU MẪU (LES MISÉRABLES) ====================
+    const SAMPLE_LES_MISERABLES = [
+      { from_i: 0, to_i: 6, speaker: "Narrateur", fr: "En 1815, M. Charles-François-Bienvenu Myriel était évêque de Digne.", vi: "Năm 1815, ông Charles-François-Bienvenu Myriel là giám mục xứ Digne." },
+      { from_i: 6, to_i: 12, speaker: "Narrateur", fr: "C'était un vieillard d'environ soixante-quinze ans ; il occupait le siège de Digne depuis 1806.", vi: "Đó là một cụ già khoảng bảy mươi lăm tuổi; cụ giữ chức giám mục Digne từ năm 1806." },
+      { from_i: 12, to_i: 19, speaker: "Narrateur", fr: "Quoique ce détail ne touche en aucune manière au fond même de ce que nous avons à raconter,", vi: "Mặc dù chi tiết này chẳng hề ảnh hưởng gì đến cốt lõi câu chuyện chúng tôi sắp kể," },
+      { from_i: 19, to_i: 26, speaker: "Narrateur", fr: "il n'est peut-être pas inutile, ne fût-ce que pour être exact en tout, d'indiquer ici les bruits et les propos qui avaient couru sur son compte.", vi: "có lẽ cũng không thừa, ít ra là để chính xác mọi mặt, khi nêu ra đây những lời đồn đại về cụ." },
+      { from_i: 26, to_i: 33, speaker: "Narrateur", fr: "Vrai ou faux, ce qu'on dit des hommes tient souvent autant de place dans leur vie et surtout dans leur destinée que ce qu'ils font.", vi: "Đúng hay sai, điều người ta nói về một con người thường chiếm vị trí quan trọng trong đời họ chẳng kém gì việc họ làm." },
+      { from_i: 33, to_i: 39, speaker: "Narrateur", fr: "M. Myriel était fils d'un conseiller au parlement d'Aix ; noblesse de robe.", vi: "Ông Myriel là con trai một ủy viên nghị viện xứ Aix, thuộc tầng lớp quý tộc pháp đình." },
+      { from_i: 39, to_i: 46, speaker: "Narrateur", fr: "On contait de lui que son père, le réservant pour hériter de sa charge, l'avait marié de fort bonne heure, à dix-huit ou vingt ans.", vi: "Người ta kể rằng cha ông, muốn để ông kế thừa chức vị, đã cưới vợ cho ông rất sớm, lúc mười tám hay hai mươi tuổi." },
+      { from_i: 46, to_i: 53, speaker: "Narrateur", fr: "Charles Myriel, nonobstant ce mariage, avait, disait-on, beaucoup fait parler de lui.", vi: "Bất chấp cuộc hôn nhân ấy, nghe nói Charles Myriel từng khiến thiên hạ bàn tán rất nhiều." },
+      { from_i: 53, to_i: 59, speaker: "Narrateur", fr: "Il était bien fait de sa personne, quoique d'assez petite taille, élégant, gracieux, spirituel.", vi: "Ông có dáng người cân đối dù hơi thấp, thanh lịch, duyên dáng và hóm hỉnh." },
+      { from_i: 59, to_i: 65, speaker: "Narrateur", fr: "Toute la première partie de sa vie avait été donnée au monde et aux galanteries.", vi: "Toàn bộ quãng đời đầu của ông đã dành cho giới thượng lưu và những cuộc tình ái." },
+      { from_i: 65, to_i: 71, speaker: "Narrateur", fr: "La révolution survint, les événements se précipitèrent, les familles parlementaires décimées, chassées, traquées, se dispersèrent.", vi: "Cách mạng nổ ra, biến cố dồn dập, các gia đình nghị viện bị tàn sát, xua đuổi, truy lùng và tan tác." },
+      { from_i: 71, to_i: 77, speaker: "Narrateur", fr: "M. Charles Myriel, dès les premiers jours de la révolution, émigra en Italie.", vi: "Ngay từ những ngày đầu cách mạng, ông Charles Myriel đã di cư sang Ý." },
+      { from_i: 77, to_i: 83, speaker: "Narrateur", fr: "Sa femme y mourut d'une maladie de poitrine dont elle était atteinte depuis longtemps. Ils n'avaient point d'enfants.", vi: "Vợ ông mất ở đó vì bệnh lao phổi đã mắc từ lâu. Hai người không có con." },
+      { from_i: 83, to_i: 90, speaker: "Narrateur", fr: "Que se passa-t-il ensuite dans la destinée de M. Myriel ? Nul n'aurait pu le dire.", vi: "Điều gì đã xảy ra tiếp theo trong số phận ông Myriel? Không ai có thể nói rõ được." },
+      { from_i: 90, to_i: 98, speaker: "Narrateur", fr: "Ce qu'on savait, c'est qu'à son retour d'Italie, il était prêtre.", vi: "Điều duy nhất người ta biết là khi trở về từ Ý, ông đã trở thành một linh mục." }
+    ];
+
+    // ==================== TIỆN ÍCH CHUNG ====================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        info: 'bg-slate-900 text-white border-white/15',
+        success: 'bg-emerald-600 text-white border-emerald-400/40',
+        warning: 'bg-amber-500 text-slate-950 border-amber-300',
+        error: 'bg-red-600 text-white border-red-400/40'
+      };
+      const el = document.createElement('div');
+      el.className = `toast-animate px-4 py-2.5 rounded-xl border shadow-xl text-xs sm:text-sm font-medium ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.innerHTML = '';
+      container.appendChild(el);
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => { if (container.contains(el)) container.removeChild(el); }, 260);
+      }, 3200);
+    }
+
+    function formatTime(sec) {
+      if (!isFinite(sec) || sec < 0) return '00:00';
+      const s = Math.floor(sec % 60);
+      const m = Math.floor((sec / 60) % 60);
+      const h = Math.floor(sec / 3600);
+      const pad = n => String(n).padStart(2, '0');
+      return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+    }
+
+    function copyTextToClipboard(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        return true;
+      } catch (e) {
+        document.body.removeChild(ta);
+        return false;
+      }
+    }
+
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function base64ToUint8Array(dataUrl) {
+      const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
+      const binStr = atob(base64);
+      const len = binStr.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) bytes[i] = binStr.charCodeAt(i);
+      return bytes;
+    }
+
+    // ==================== CHUẨN HÓA VĂN BẢN THÔNG MINH ====================
+    function normalizeText(str) {
+      if (!str) return '';
+      let s = String(str)
+        .replace(/-\s*\n\s*/g, '') // bỏ gạch nối xuống dòng
+        .replace(/[\u2018\u2019\u02BC]/g, "'")
+        .replace(/[\u201C\u201D«»]/g, '"')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '') // bỏ dấu
+        .toLowerCase();
+
+      // Chuẩn hóa viết tắt & số cơ bản tiếng Pháp
+      s = s.replace(/\bm\.\s*/g, 'monsieur ');
+      s = s.replace(/\bmme\.\s*/g, 'madame ');
+      s = s.replace(/\bmlle\.\s*/g, 'mademoiselle ');
+      const numMap = {
+        'soixante-quinze': '75', 'soixante quinze': '75',
+        'dix-huit': '18', 'dix huit': '18', 'vingt': '20',
+        'trente': '30', 'quarante': '40', 'cinquante': '50',
+        'soixante': '60', 'cent': '100', 'mille': '1000'
+      };
+      for (const [word, digit] of Object.entries(numMap)) {
+        s = s.replace(new RegExp('\\b' + word + '\\b', 'g'), digit);
+      }
+
+      s = s.replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+      return s;
+    }
+
+    // ==================== XỬ LÝ ĐẦU VÀO BƯỚC 1 ====================
+    function setupDropzone(zoneId, inputId, handler) {
+      const zone = document.getElementById(zoneId);
+      const input = document.getElementById(inputId);
+      if (!zone || !input) return;
+
+      zone.addEventListener('click', () => input.click());
+      input.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) handler(e.target.files[0]);
+      });
+      zone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        zone.classList.add('dropzone-active');
+      });
+      zone.addEventListener('dragleave', () => zone.classList.remove('dropzone-active'));
+      zone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        zone.classList.remove('dropzone-active');
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) handler(e.dataTransfer.files[0]);
+      });
+    }
+
+    async function handlePDFFile(file) {
+      try {
+        state.pdfFile = file;
+        state.pdfFileName = file.name;
+        state.pdfSizeBytes = file.size;
+        state.pdfBase64 = null;
+        state.pageTextCache.clear();
+        state.renderedPages.clear();
+        state.pageOverlaysMapped.clear();
+        state.segmentBoxesByPage.clear();
+
+        document.getElementById('pdf-filename-display').textContent = `${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB)`;
+        document.getElementById('pdf-meta-badge').textContent = 'Đang đọc PDF...';
+
+        const arrayBuffer = await file.arrayBuffer();
+        const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+        state.pdfDoc = await loadingTask.promise;
+        state.totalPages = state.pdfDoc.numPages;
+
+        document.getElementById('pdf-meta-badge').textContent = `${state.totalPages} trang`;
+        document.getElementById('pdf-meta-badge').className = 'text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full';
+
+        const defaultTo = Math.min(state.totalPages, 60);
+        document.getElementById('ai-page-from').value = 1;
+        document.getElementById('ai-page-from').max = state.totalPages;
+        document.getElementById('ai-page-to').value = defaultTo;
+        document.getElementById('ai-page-to').max = state.totalPages;
+        document.getElementById('pdf-total-pages-hint').textContent = `/ ${state.totalPages} trang`;
+        document.getElementById('pdf-page-range-box').classList.remove('hidden');
+        document.getElementById('pdf-extract-status').textContent = `Sẵn sàng trích xuất văn bản [TRANG X] từ PDF (${state.totalPages} trang).`;
+
+        updateStep1Status();
+        checkLargeFileWarning();
+        showToast(`Đã tải PDF "${file.name}" (${state.totalPages} trang)`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Không thể đọc file PDF này. Vui lòng kiểm tra lại.', 'error');
+      }
+    }
+
+    function handleAudioFile(file) {
+      try {
+        state.audioFile = file;
+        state.audioFileName = file.name;
+        state.audioSizeBytes = file.size;
+        state.audioBase64 = null;
+        if (state.audioUrl) URL.revokeObjectURL(state.audioUrl);
+        state.audioUrl = URL.createObjectURL(file);
+
+        document.getElementById('audio-filename-display').textContent = `${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB)`;
+        const preview = document.getElementById('studio-audio-preview');
+        preview.src = state.audioUrl;
+        document.getElementById('audio-preview-box').classList.remove('hidden');
+
+        preview.onloadedmetadata = () => {
+          state.audioDuration = preview.duration || 0;
+          document.getElementById('audio-meta-badge').textContent = formatTime(state.audioDuration);
+          document.getElementById('audio-meta-badge').className = 'text-[11px] font-semibold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full';
+          analyzeRawJSONInput();
+          updateStep1Status();
+        };
+
+        checkLargeFileWarning();
+        showToast(`Đã tải Audio "${file.name}"`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Không thể đọc file Audio này.', 'error');
+      }
+    }
+
+    function checkLargeFileWarning() {
+      const totalMB = (state.pdfSizeBytes + state.audioSizeBytes) / (1024 * 1024);
+      const warnBox = document.getElementById('large-file-warning');
+      if (totalMB > 100) {
+        document.getElementById('total-size-mb').textContent = totalMB.toFixed(1);
+        warnBox.classList.remove('hidden');
+      } else {
+        warnBox.classList.add('hidden');
+      }
+    }
+
+    function loadSampleData() {
+      const ta = document.getElementById('raw-json-input');
+      ta.value = JSON.stringify(SAMPLE_LES_MISERABLES, null, 2);
+      analyzeRawJSONInput();
+      updateStep1Status();
+      showToast('Đã nạp 15 câu mẫu "Les Misérables"!', 'success');
+    }
+
+    function parseJSONFlexible(text) {
+      if (!text || !text.trim()) return null;
+      let cleaned = text.trim();
+      // Thử parse trực tiếp
+      try {
+        const parsed = JSON.parse(cleaned);
+        if (Array.isArray(parsed)) return parsed;
+      } catch (_) {}
+
+      // Thử tìm khối ```json ... ``` hoặc mảng [ ... ]
+      const fenceMatch = cleaned.match(/```(?:json)?\s*([\s\S]*?)```/i);
+      if (fenceMatch) {
+        try {
+          const parsed = JSON.parse(fenceMatch[1].trim());
+          if (Array.isArray(parsed)) return parsed;
+        } catch (_) {}
+      }
+
+      const firstBracket = cleaned.indexOf('[');
+      const lastBracket = cleaned.lastIndexOf(']');
+      if (firstBracket !== -1 && lastBracket > firstBracket) {
+        try {
+          const parsed = JSON.parse(cleaned.slice(firstBracket, lastBracket + 1));
+          if (Array.isArray(parsed)) return parsed;
+        } catch (_) {}
+      }
+      return null;
+    }
+
+    function normalizeSegments(rawArray) {
+      if (!Array.isArray(rawArray) || rawArray.length === 0) return { segments: [], mode: 'none', maxToI: 1 };
+
+      // Kiểm tra xem có trường giây trực tiếp không
+      const hasSeconds = rawArray.some(item =>
+        item.start !== undefined || item.start_time !== undefined || item.from_s !== undefined
+      );
+
+      let maxToI = 0;
+      rawArray.forEach((item, i) => {
+        const ti = Number(item.to_i ?? item.from_i ?? (i + 1));
+        if (ti > maxToI) maxToI = ti;
+      });
+      if (maxToI <= 0) maxToI = rawArray.length;
+
+      const duration = state.audioDuration > 0 ? state.audioDuration : Math.max(maxToI * 2, 60);
+
+      const segments = rawArray.map((item, idx) => {
+        const from_i = Number(item.from_i ?? idx);
+        const to_i = Number(item.to_i ?? (idx + 1));
+        let start, end;
+
+        if (hasSeconds) {
+          start = Number(item.start ?? item.start_time ?? item.from_s ?? 0);
+          end = Number(item.end ?? item.end_time ?? item.to_s ?? (start + 3));
+        } else {
+          start = (from_i / maxToI) * duration;
+          end = (to_i / maxToI) * duration;
+        }
+
+        return {
+          idx,
+          from_i,
+          to_i,
+          start,
+          end,
+          speaker: item.speaker || '',
+          fr: item.fr || item.original || item.text || '',
+          vi: item.vi || item.translation || '',
+          page: item.page ? parseInt(item.page, 10) : null,
+          pdf_text: item.pdf_text || ''
+        };
+      });
+
+      return {
+        segments,
+        mode: hasSeconds ? 'seconds' : 'interpolated',
+        maxToI
+      };
+    }
+
+    function analyzeRawJSONInput() {
+      const text = document.getElementById('raw-json-input').value;
+      const box = document.getElementById('raw-json-analysis');
+      if (!text.trim()) {
+        box.innerHTML = '<span>Hỗ trợ cả <code class="bg-slate-200/70 px-1 rounded">start/end</code> (giây) và <code class="bg-slate-200/70 px-1 rounded">from_i/to_i</code> (tự động nội suy tỷ lệ theo tổng thời lượng audio).</span>';
+        return;
+      }
+      const parsed = parseJSONFlexible(text);
+      if (!parsed) {
+        box.innerHTML = '<span class="text-red-600 font-medium">⚠️ Chưa nhận diện được mảng JSON hợp lệ.</span>';
+        return;
+      }
+      const info = normalizeSegments(parsed);
+      if (info.mode === 'seconds') {
+        box.innerHTML = `<span class="text-emerald-700 font-semibold">✓ Hợp lệ: ${info.segments.length} đoạn</span> · <span class="text-slate-600">Đang dùng trực tiếp thời gian giây (start/end).</span>`;
+      } else {
+        const durHint = state.audioDuration > 0
+          ? `tự động nội suy tỷ lệ theo tổng thời lượng audio (${formatTime(state.audioDuration)})`
+          : 'sẽ tự động nội suy tỷ lệ khi bạn nạp file Audio';
+        box.innerHTML = `<span class="text-emerald-700 font-semibold">✓ Hợp lệ: ${info.segments.length} đoạn</span> · <span class="text-amber-700">Dữ liệu dùng chỉ số <code>from_i/to_i</code> (max=${info.maxToI}), ${durHint}. Có thể hiệu chỉnh thêm bằng nút Sync khi đọc.</span>`;
+      }
+    }
+
+    function updateStep1Status() {
+      const badge = document.getElementById('step1-status');
+      const hasPdf = !!state.pdfDoc;
+      const hasAudio = !!state.audioUrl;
+      const hasJson = !!parseJSONFlexible(document.getElementById('raw-json-input').value) || !!parseJSONFlexible(document.getElementById('final-json-input').value);
+      const count = [hasPdf, hasAudio, hasJson].filter(Boolean).length;
+      if (count === 3) {
+        badge.textContent = 'Đủ 3/3 thành phần ✓';
+        badge.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800';
+      } else {
+        badge.textContent = `Đã nạp ${count}/3 thành phần`;
+        badge.className = 'text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-600';
+      }
+    }
+
+    // ==================== TRÍCH XUẤT VĂN BẢN PDF ====================
+    async function getPageTextData(pageNum) {
+      if (state.pageTextCache.has(pageNum)) return state.pageTextCache.get(pageNum);
+      if (!state.pdfDoc || pageNum < 1 || pageNum > state.totalPages) return null;
+
+      const page = await state.pdfDoc.getPage(pageNum);
+      const textContent = await page.getTextContent();
+      const viewport = page.getViewport({ scale: 1.0 });
+
+      const items = [];
+      let rawText = '';
+      for (const item of textContent.items) {
+        if (!item.str) continue;
+        const tx = pdfjsLib.Util.transform(viewport.transform, item.transform);
+        const fontHeight = Math.hypot(tx[2], tx[3]) || Math.abs(item.height) || 12;
+        const x = tx[4];
+        const y = tx[5] - fontHeight;
+        const w = item.width * (viewport.scale || 1);
+        const h = fontHeight * 1.15;
+
+        items.push({
+          str: item.str,
+          x: x / viewport.width,
+          y: y / viewport.height,
+          w: Math.max(w / viewport.width, 0.005),
+          h: Math.max(h / viewport.height, 0.01),
+          hasEOL: item.hasEOL
+        });
+        rawText += item.str + (item.hasEOL ? '\n' : ' ');
+      }
+
+      const data = { rawText: rawText.trim(), items };
+      state.pageTextCache.set(pageNum, data);
+      return data;
+    }
+
+    // ==================== BƯỚC 2: TẠO & COPY LỆNH AI ====================
+    async function buildAIPrompt() {
+      const fromP = Math.max(1, parseInt(document.getElementById('ai-page-from').value, 10) || 1);
+      const toP = Math.min(state.totalPages || fromP, parseInt(document.getElementById('ai-page-to').value, 10) || fromP);
+      const rawJson = document.getElementById('raw-json-input').value.trim();
+
+      let pdfExtracted = '';
+      if (state.pdfDoc) {
+        document.getElementById('pdf-extract-status').textContent = `Đang trích xuất trang ${fromP} đến ${toP}...`;
+        const parts = [];
+        for (let p = fromP; p <= toP; p++) {
+          const data = await getPageTextData(p);
+          if (data && data.rawText) {
+            parts.push(`[TRANG ${p}]\n${data.rawText}`);
+          }
+        }
+        pdfExtracted = parts.join('\n\n');
+        document.getElementById('pdf-extract-status').textContent = `Đã trích xuất xong ${toP - fromP + 1} trang (${pdfExtracted.length.toLocaleString()} ký tự).`;
+      } else {
+        pdfExtracted = '(Chưa nạp file PDF — bạn có thể nạp PDF ở Bước 1 để hệ thống tự động điền văn bản từng trang [TRANG X] vào đây)';
+      }
+
+      const prompt = `Bạn là chuyên gia biên tập sách nói song ngữ và đối chiếu văn bản PDF.
+Nhiệm vụ của bạn là đối chiếu [VĂN BẢN PDF] (đã đánh dấu từng trang [TRANG X]) với [DỮ LIỆU THỜI LƯỢNG & DỊCH THÔ] bên dưới.
+
+YÊU CẦU ĐẦU RA GỒM 2 PHẦN:
+1. **Báo cáo ngắn gọn các điểm lệch**:
+   - Liệt kê các lỗi nghe nhầm (ASR), sự khác biệt viết tắt (ví dụ: "M." vs "Monsieur"), số viết bằng chữ ("soixante-quinze" vs "75"), hoặc chú thích chân trang / tiêu đề trang trên PDF cần bỏ qua.
+2. **Xuất mảng JSON thành phẩm hoàn chỉnh** (đặt trong khối \`\`\`json ... \`\`\`):
+   - GIỮ NGUYÊN toàn bộ cấu trúc thời lượng gốc (\`from_i\`, \`to_i\` hoặc \`start\`, \`end\`), \`speaker\`, \`fr\`, \`vi\`.
+   - BỔ SUNG thêm 2 trường cho mỗi phần tử:
+     + \`"page"\`: số nguyên là số trang PDF chính xác chứa câu đó (dựa theo nhãn [TRANG X]).
+     + \`"pdf_text"\`: trích đoạn chữ CHÍNH XÁC 100% như in trên PDF để hệ thống highlight đúng từng từ trên trang sách.
+
+=== [VĂN BẢN PDF (TRANG ${fromP} - ${toP})] ===
+${pdfExtracted}
+
+=== [DỮ LIỆU THỜI LƯỢNG & DỊCH THÔ] ===
+${rawJson || '(Chưa nhập dữ liệu JSON/TXT ở Bước 1)'}`;
+
+      document.getElementById('ai-prompt-preview').value = prompt;
+      document.getElementById('prompt-char-count').textContent = `Độ dài lệnh: ${prompt.length.toLocaleString()} ký tự`;
+      return prompt;
+    }
+
+    async function generateAndCopyAIPrompt() {
+      const prompt = await buildAIPrompt();
+      const ok = copyTextToClipboard(prompt);
+      if (ok) {
+        showToast('Đã tạo và copy lệnh cho AI Chatbot!', 'success');
+      } else {
+        showToast('Đã tạo lệnh! Bạn hãy bôi đen và copy trong khung xem trước.', 'info');
+      }
+    }
+
+    async function downloadAIPromptTxt() {
+      let prompt = document.getElementById('ai-prompt-preview').value;
+      if (!prompt) prompt = await buildAIPrompt();
+      const blob = new Blob([prompt], { type: 'text/plain;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `lenh-ai-sach-noi-${Date.now()}.txt`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      showToast('Đã tải file lệnh (.txt)', 'success');
+    }
+
+    // ==================== BƯỚC 3: TRÍCH XUẤT JSON & KIỂM TRA TƯƠNG THÍCH ====================
+    function autoExtractJSONFromAI() {
+      const ta = document.getElementById('final-json-input');
+      const parsed = parseJSONFlexible(ta.value);
+      if (!parsed) {
+        showToast('Không tìm thấy mảng JSON hợp lệ trong nội dung đã dán.', 'error');
+        return;
+      }
+      ta.value = JSON.stringify(parsed, null, 2);
+      showToast(`Đã trích xuất thành công ${parsed.length} đoạn JSON!`, 'success');
+    }
+
+    function getActiveSegmentsFromStudio() {
+      const finalVal = document.getElementById('final-json-input').value.trim();
+      const rawVal = document.getElementById('raw-json-input').value.trim();
+      const parsed = parseJSONFlexible(finalVal) || parseJSONFlexible(rawVal);
+      if (!parsed) return null;
+      return normalizeSegments(parsed);
+    }
+
+    // Thuật toán tìm tọa độ chữ trên 1 trang PDF cho một đoạn văn bản
+    function matchSegmentOnPage(seg, pageData) {
+      if (!pageData || !pageData.items || pageData.items.length === 0) return null;
+      const targetRaw = seg.pdf_text || seg.fr || seg.vi;
+      const targetNorm = normalizeText(targetRaw);
+      if (!targetNorm || targetNorm.length < 3) return null;
+
+      // Xây dựng chuỗi chuẩn hóa kèm ánh xạ vị trí ký tự -> chỉ số item
+      let fullNorm = '';
+      const charToItem = [];
+      for (let i = 0; i < pageData.items.length; i++) {
+        const itNorm = normalizeText(pageData.items[i].str);
+        if (!itNorm) continue;
+        if (fullNorm.length > 0) {
+          fullNorm += ' ';
+          charToItem.push(i);
+        }
+        for (let c = 0; c < itNorm.length; c++) {
+          fullNorm += itNorm[c];
+          charToItem.push(i);
+        }
+      }
+
+      // 1. Thử khớp chính xác chuỗi con
+      let matchStart = fullNorm.indexOf(targetNorm);
+      let matchLen = targetNorm.length;
+
+      // 2. Nếu không khớp toàn bộ, thử khớp theo cụm từ đầu + cuối (fuzzy)
+      if (matchStart === -1) {
+        const words = targetNorm.split(' ').filter(w => w.length > 1);
+        if (words.length >= 3) {
+          const head = words.slice(0, Math.min(4, words.length)).join(' ');
+          const idxHead = fullNorm.indexOf(head);
+          if (idxHead !== -1) {
+            matchStart = idxHead;
+            matchLen = Math.min(targetNorm.length, fullNorm.length - idxHead);
+          } else {
+            const tail = words.slice(-Math.min(4, words.length)).join(' ');
+            const idxTail = fullNorm.indexOf(tail);
+            if (idxTail !== -1) {
+              matchStart = Math.max(0, idxTail - (targetNorm.length - tail.length));
+              matchLen = Math.min(targetNorm.length, fullNorm.length - matchStart);
+            }
+          }
+        }
+      }
+
+      if (matchStart === -1) return null;
+
+      const startItemIdx = charToItem[matchStart];
+      const endItemIdx = charToItem[Math.min(matchStart + matchLen - 1, charToItem.length - 1)];
+      if (startItemIdx === undefined || endItemIdx === undefined) return null;
+
+      // Gom các item cùng dòng thành các hình chữ nhật gọn đẹp
+      const rawBoxes = [];
+      for (let i = startItemIdx; i <= endItemIdx; i++) {
+        const it = pageData.items[i];
+        if (!it || !it.str.trim()) continue;
+        rawBoxes.push({ x: it.x, y: it.y, w: it.w, h: it.h });
+      }
+      if (rawBoxes.length === 0) return null;
+
+      // Merge các box nằm trên cùng 1 dòng (chênh lệch y nhỏ)
+      const merged = [];
+      for (const b of rawBoxes) {
+        const prev = merged[merged.length - 1];
+        if (prev && Math.abs(prev.y - b.y) < 0.012 && (b.x - (prev.x + prev.w)) < 0.08) {
+          const newRight = Math.max(prev.x + prev.w, b.x + b.w);
+          const newBottom = Math.max(prev.y + prev.h, b.y + b.h);
+          prev.x = Math.min(prev.x, b.x);
+          prev.y = Math.min(prev.y, b.y);
+          prev.w = newRight - prev.x;
+          prev.h = newBottom - prev.y;
+        } else {
+          merged.push({ ...b });
+        }
+      }
+      return merged;
+    }
+
+    async function runCompatibilityCheck() {
+      const info = getActiveSegmentsFromStudio();
+      if (!info || info.segments.length === 0) {
+        showToast('Vui lòng nhập dữ liệu JSON ở Bước 1 hoặc Bước 3 trước.', 'warning');
+        return;
+      }
+      if (!state.pdfDoc) {
+        showToast('Vui lòng nạp file PDF ở Bước 1 để đối chiếu.', 'warning');
+        return;
+      }
+
+      const reportEl = document.getElementById('compatibility-report');
+      reportEl.classList.remove('hidden');
+      reportEl.innerHTML = 'Đang chạy bộ đối chiếu thông minh trên các trang PDF...';
+
+      const fromP = Math.max(1, parseInt(document.getElementById('ai-page-from').value, 10) || 1);
+      const toP = Math.min(state.totalPages, parseInt(document.getElementById('ai-page-to').value, 10) || Math.min(state.totalPages, 60));
+
+      let matchedCount = 0;
+      let minPage = Infinity;
+      let maxPage = 0;
+
+      for (const seg of info.segments) {
+        let foundPage = null;
+        if (seg.page && seg.page >= 1 && seg.page <= state.totalPages) {
+          const pData = await getPageTextData(seg.page);
+          if (matchSegmentOnPage(seg, pData)) foundPage = seg.page;
+        }
+        if (!foundPage) {
+          for (let p = fromP; p <= toP; p++) {
+            const pData = await getPageTextData(p);
+            if (matchSegmentOnPage(seg, pData)) {
+              foundPage = p;
+              break;
+            }
+          }
+        }
+        if (foundPage) {
+          matchedCount++;
+          if (foundPage < minPage) minPage = foundPage;
+          if (foundPage > maxPage) maxPage = foundPage;
+        }
+      }
+
+      const pct = Math.round((matchedCount / info.segments.length) * 100);
+      reportEl.innerHTML = `
+        <div class="font-bold text-emerald-900 mb-1">Kết quả kiểm tra tương thích PDF:</div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <div class="bg-white/80 rounded-lg p-2.5 border border-emerald-200/70">
+            <div class="text-slate-500">Tổng số đoạn</div>
+            <div class="text-base font-bold text-slate-900">${info.segments.length}</div>
+          </div>
+          <div class="bg-white/80 rounded-lg p-2.5 border border-emerald-200/70">
+            <div class="text-slate-500">Khớp trên PDF</div>
+            <div class="text-base font-bold text-emerald-700">${matchedCount} / ${info.segments.length} (${pct}%)</div>
+          </div>
+          <div class="bg-white/80 rounded-lg p-2.5 border border-emerald-200/70">
+            <div class="text-slate-500">Khoảng trang khớp</div>
+            <div class="text-base font-bold text-indigo-700">${matchedCount > 0 ? `Trang ${minPage} – ${maxPage}` : 'Chưa khớp'}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    // ==================== CHUYỂN CHẾ ĐỘ STUDIO <-> READER ====================
+    function switchMode(mode) {
+      state.mode = mode;
+      const studioView = document.getElementById('studio-view');
+      const studioTopbar = document.getElementById('studio-topbar');
+      const readerView = document.getElementById('reader-view');
+
+      if (mode === 'reader') {
+        studioView.classList.add('hidden');
+        studioTopbar.classList.add('hidden');
+        readerView.classList.remove('hidden');
+      } else {
+        readerView.classList.add('hidden');
+        studioTopbar.classList.remove('hidden');
+        studioView.classList.remove('hidden');
+        const audio = document.getElementById('reader-audio');
+        if (audio && !audio.paused) audio.pause();
+      }
+    }
+
+    async function openReaderFromStudio() {
+      const info = getActiveSegmentsFromStudio();
+      if (!state.pdfDoc) {
+        showToast('Vui lòng nạp file PDF ở Bước 1 trước khi mở trình đọc.', 'warning');
+        return;
+      }
+      if (info) {
+        state.segments = info.segments;
+        state.timingMode = info.mode;
+        state.maxToI = info.maxToI;
+      } else {
+        state.segments = [];
+      }
+
+      switchMode('reader');
+      await initReaderSession();
+    }
+
+    // ==================== TRÌNH ĐỌC SÁCH NÓI THÔNG MINH ====================
+    function getBookStorageKey() {
+      return `smart_pdf_audiobook_${state.pdfFileName || 'book'}_${state.segments.length}`;
+    }
+
+    function saveReadingProgress() {
+      if (!state.pdfDoc) return;
+      const audio = document.getElementById('reader-audio');
+      const subBox = document.getElementById('subtitle-box');
+      const payload = {
+        activeSegmentIndex: state.activeSegmentIndex,
+        audioTime: audio ? audio.currentTime : 0,
+        currentPage: state.currentPage,
+        zoom: state.zoom,
+        syncOffset: state.syncOffset,
+        anchors: state.anchors,
+        subLeft: subBox.style.left,
+        subTop: subBox.style.top,
+        subBottom: subBox.style.bottom,
+        subTransform: subBox.style.transform,
+        subFontSize: state.subFontSize,
+        showSubFR: state.showSubFR
+      };
+      try {
+        localStorage.setItem(getBookStorageKey(), JSON.stringify(payload));
+      } catch (_) {}
+    }
+
+    function restoreReadingProgress() {
+      try {
+        const raw = localStorage.getItem(getBookStorageKey());
+        if (!raw) return false;
+        const saved = JSON.parse(raw);
+
+        if (saved.zoom) state.zoom = saved.zoom;
+        if (typeof saved.syncOffset === 'number') state.syncOffset = saved.syncOffset;
+        if (Array.isArray(saved.anchors)) state.anchors = saved.anchors;
+        if (saved.subFontSize) {
+          state.subFontSize = saved.subFontSize;
+          document.getElementById('sub-vi').style.fontSize = `${state.subFontSize}px`;
+        }
+        if (typeof saved.showSubFR === 'boolean') {
+          state.showSubFR = saved.showSubFR;
+          updateSubFRUI();
+        }
+        if (saved.subLeft && (saved.subTop || saved.subBottom)) {
+          const subBox = document.getElementById('subtitle-box');
+          subBox.style.left = saved.subLeft;
+          subBox.style.top = saved.subTop || 'auto';
+          subBox.style.bottom = saved.subBottom || 'auto';
+          subBox.style.transform = saved.subTransform || 'none';
+        }
+
+        document.getElementById('sync-offset-val').textContent = `${state.syncOffset >= 0 ? '+' : ''}${state.syncOffset.toFixed(1)}s`;
+
+        const audio = document.getElementById('reader-audio');
+        if (audio && typeof saved.audioTime === 'number' && saved.audioTime > 0) {
+          const applyTime = () => {
+            if (isFinite(audio.duration) && saved.audioTime < audio.duration) {
+              audio.currentTime = saved.audioTime;
+            }
+          };
+          if (audio.readyState >= 1) applyTime();
+          else audio.addEventListener('loadedmetadata', applyTime, { once: true });
+        }
+
+        if (saved.currentPage && saved.currentPage >= 1 && saved.currentPage <= state.totalPages) {
+          setTimeout(() => goToPage(saved.currentPage), 120);
+        }
+        if (typeof saved.activeSegmentIndex === 'number' && saved.activeSegmentIndex >= 0) {
+          setTimeout(() => setActiveSegment(saved.activeSegmentIndex, false), 220);
+        }
+
+        showToast(`Đã khôi phục vị trí đọc gần nhất (Trang ${saved.currentPage || 1})`, 'info');
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    async function initReaderSession() {
+      document.getElementById('reader-doc-title').textContent = state.pdfFileName || 'Sách Nói PDF';
+      document.getElementById('reader-total-pages').textContent = state.totalPages;
+      document.getElementById('page-input').max = state.totalPages;
+      document.getElementById('zoom-display').textContent = `${Math.round(state.zoom * 100)}%`;
+      document.getElementById('segment-counter').textContent = `Đoạn 0 / ${state.segments.length}`;
+
+      // Cài đặt Audio
+      const audio = document.getElementById('reader-audio');
+      if (state.audioUrl && audio.src !== state.audioUrl) {
+        audio.src = state.audioUrl;
+      }
+
+      // Tính lại thời gian nếu có duration
+      audio.onloadedmetadata = () => {
+        state.audioDuration = audio.duration || 0;
+        document.getElementById('audio-duration-time').textContent = formatTime(state.audioDuration);
+        document.getElementById('audio-seek-bar').max = state.audioDuration || 100;
+        recomputeInterpolatedTimings();
+      };
+
+      if (audio.readyState >= 1 && audio.duration) {
+        state.audioDuration = audio.duration;
+        document.getElementById('audio-duration-time').textContent = formatTime(state.audioDuration);
+        document.getElementById('audio-seek-bar').max = state.audioDuration;
+        recomputeInterpolatedTimings();
+      }
+
+      await buildPDFPagesSkeleton();
+      restoreReadingProgress();
+    }
+
+    // Nội suy thời gian thông minh (hỗ trợ điểm neo anchors)
+    function recomputeInterpolatedTimings() {
+      if (state.timingMode !== 'interpolated' || !state.segments.length || !state.audioDuration) return;
+      const pts = [
+        { unit: 0, time: 0 },
+        ...state.anchors.slice().sort((a, b) => a.unit - b.unit),
+        { unit: state.maxToI, time: state.audioDuration }
+      ];
+
+      function mapUnitToTime(u) {
+        for (let i = 0; i < pts.length - 1; i++) {
+          const p1 = pts[i], p2 = pts[i + 1];
+          if (u >= p1.unit && u <= p2.unit) {
+            const span = p2.unit - p1.unit;
+            if (span <= 0) return p1.time;
+            return p1.time + ((u - p1.unit) / span) * (p2.time - p1.time);
+          }
+        }
+        return (u / state.maxToI) * state.audioDuration;
+      }
+
+      for (const seg of state.segments) {
+        seg.start = mapUnitToTime(seg.from_i);
+        seg.end = mapUnitToTime(seg.to_i);
+      }
+    }
+
+    function getEffectiveStart(seg) {
+      return Math.max(0, seg.start + state.syncOffset);
+    }
+    function getEffectiveEnd(seg) {
+      return Math.max(0, seg.end + state.syncOffset);
+    }
+
+    // ==================== RENDER PDF VỚI LAZY-LOAD (INTERSECTION OBSERVER) ====================
+    async function buildPDFPagesSkeleton() {
+      const host = document.getElementById('pdf-pages-host');
+      host.innerHTML = '';
+      state.renderedPages.clear();
+      state.pageOverlaysMapped.clear();
+
+      if (state.intersectionObserver) {
+        state.intersectionObserver.disconnect();
+      }
+
+      if (!state.pdfDoc) return;
+
+      // Lấy kích thước trang đầu tiên để làm khung chuẩn
+      const firstPage = await state.pdfDoc.getPage(1);
+      const baseViewport = firstPage.getViewport({ scale: state.zoom });
+
+      for (let p = 1; p <= state.totalPages; p++) {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'pdf-page-wrapper';
+        wrapper.id = `pdf-page-${p}`;
+        wrapper.dataset.page = p;
+        wrapper.style.width = `${baseViewport.width}px`;
+        wrapper.style.height = `${baseViewport.height}px`;
+        wrapper.innerHTML = `<div class="pdf-page-placeholder">Đang tải trang ${p}...</div>`;
+        host.appendChild(wrapper);
+      }
+
+      const scrollContainer = document.getElementById('pdf-scroll-container');
+      state.intersectionObserver = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            const pageNum = parseInt(entry.target.dataset.page, 10);
+            renderSinglePDFPage(pageNum);
+            // Cập nhật số trang đang xem
+            if (entry.intersectionRatio > 0.35) {
+              state.currentPage = pageNum;
+              document.getElementById('page-input').value = pageNum;
+            }
+          }
+        }
+      }, {
+        root: scrollContainer,
+        rootMargin: '400px 0px',
+        threshold: [0.05, 0.4]
+      });
+
+      document.querySelectorAll('.pdf-page-wrapper').forEach(el => state.intersectionObserver.observe(el));
+    }
+
+    async function renderSinglePDFPage(pageNum) {
+      if (state.renderedPages.has(pageNum) || !state.pdfDoc) return;
+      state.renderedPages.add(pageNum);
+
+      const wrapper = document.getElementById(`pdf-page-${pageNum}`);
+      if (!wrapper) return;
+
+      try {
+        const page = await state.pdfDoc.getPage(pageNum);
+        const viewport = page.getViewport({ scale: state.zoom });
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        wrapper.style.width = `${viewport.width}px`;
+        wrapper.style.height = `${viewport.height}px`;
+        wrapper.innerHTML = '';
+
+        const canvas = document.createElement('canvas');
+        canvas.className = 'pdf-page-canvas';
+        canvas.width = Math.floor(viewport.width * dpr);
+        canvas.height = Math.floor(viewport.height * dpr);
+        wrapper.appendChild(canvas);
+
+        const overlay = document.createElement('div');
+        overlay.className = 'pdf-overlay-layer';
+        overlay.id = `pdf-overlay-${pageNum}`;
+        wrapper.appendChild(overlay);
+
+        const ctx = canvas.getContext('2d');
+        ctx.scale(dpr, dpr);
+
+        await page.render({ canvasContext: ctx, viewport }).promise;
+
+        // Map & vẽ các vùng highlight tương tác cho trang này
+        await mapAndDrawOverlaysForPage(pageNum, overlay);
+      } catch (err) {
+        console.error('Lỗi render trang', pageNum, err);
+        state.renderedPages.delete(pageNum);
+      }
+    }
+
+    async function mapAndDrawOverlaysForPage(pageNum, overlayEl) {
+      if (!state.segments.length) return;
+      let boxes = state.segmentBoxesByPage.get(pageNum);
+
+      if (!boxes) {
+        const pageData = await getPageTextData(pageNum);
+        boxes = [];
+        for (const seg of state.segments) {
+          // Nếu JSON có chỉ định page thì chỉ map đúng trang đó (hoặc +-1 để dự phòng)
+          if (seg.page && Math.abs(seg.page - pageNum) > 1) continue;
+          const matched = matchSegmentOnPage(seg, pageData);
+          if (matched) {
+            for (const b of matched) {
+              boxes.push({ segIdx: seg.idx, ...b });
+            }
+          }
+        }
+        state.segmentBoxesByPage.set(pageNum, boxes);
+      }
+
+      overlayEl.innerHTML = '';
+      for (const b of boxes) {
+        const div = document.createElement('div');
+        div.className = 'pdf-hitbox' + (b.segIdx === state.activeSegmentIndex ? ' active-highlight' : '');
+        div.dataset.segIdx = b.segIdx;
+        div.style.left = `${b.x * 100}%`;
+        div.style.top = `${b.y * 100}%`;
+        div.style.width = `${b.w * 100}%`;
+        div.style.height = `${b.h * 100}%`;
+        div.title = 'Bấm để nghe từ đoạn này';
+        div.addEventListener('click', (e) => {
+          e.stopPropagation();
+          jumpToSegment(b.segIdx, true);
+        });
+        overlayEl.appendChild(div);
+      }
+    }
+
+    // ==================== ĐIỀU HƯỚNG, ZOOM, HIGHLIGHT & SYNC ====================
+    function goToPage(pageNum) {
+      if (!state.totalPages) return;
+      const p = Math.max(1, Math.min(state.totalPages, pageNum));
+      state.currentPage = p;
+      document.getElementById('page-input').value = p;
+      const el = document.getElementById(`pdf-page-${p}`);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    async function changeZoom(delta) {
+      state.zoom = Math.max(0.5, Math.min(2.5, Number((state.zoom + delta).toFixed(2))));
+      document.getElementById('zoom-display').textContent = `${Math.round(state.zoom * 100)}%`;
+      const keepPage = state.currentPage;
+      await buildPDFPagesSkeleton();
+      goToPage(keepPage);
+      saveReadingProgress();
+    }
+
+    async function fitPageWidth() {
+      if (!state.pdfDoc) return;
+      const container = document.getElementById('pdf-scroll-container');
+      const firstPage = await state.pdfDoc.getPage(1);
+      const vp = firstPage.getViewport({ scale: 1.0 });
+      const availWidth = container.clientWidth - 36;
+      state.zoom = Math.max(0.5, Math.min(2.2, Number((availWidth / vp.width).toFixed(2))));
+      document.getElementById('zoom-display').textContent = `${Math.round(state.zoom * 100)}%`;
+      const keepPage = state.currentPage;
+      await buildPDFPagesSkeleton();
+      goToPage(keepPage);
+    }
+
+    function toggleAutoScroll() {
+      state.autoScroll = !state.autoScroll;
+      const btn = document.getElementById('btn-autoscroll');
+      if (state.autoScroll) {
+        btn.className = 'px-2.5 py-1.5 rounded-lg bg-amber-400/20 text-amber-300 border border-amber-400/30 text-xs font-medium transition';
+      } else {
+        btn.className = 'px-2.5 py-1.5 rounded-lg bg-white/10 text-slate-400 border border-transparent text-xs font-medium transition';
+      }
+    }
+
+    function setActiveSegment(segIdx, shouldScroll = true) {
+      if (segIdx < 0 || segIdx >= state.segments.length) return;
+      if (state.activeSegmentIndex === segIdx && !shouldScroll) return;
+
+      // Xóa highlight cũ
+      document.querySelectorAll('.pdf-hitbox.active-highlight').forEach(el => el.classList.remove('active-highlight'));
+
+      state.activeSegmentIndex = segIdx;
+      const seg = state.segments[segIdx];
+      document.getElementById('segment-counter').textContent = `Đoạn ${segIdx + 1} / ${state.segments.length}`;
+
+      // Cập nhật phụ đề
+      const spWrap = document.getElementById('sub-speaker-wrap');
+      if (seg.speaker) {
+        document.getElementById('sub-speaker').textContent = seg.speaker;
+        spWrap.classList.remove('hidden');
+      } else {
+        spWrap.classList.add('hidden');
+      }
+      document.getElementById('sub-vi').textContent = seg.vi || seg.fr || '';
+      document.getElementById('sub-fr').textContent = seg.fr || '';
+
+      // Bật highlight mới
+      const newBoxes = document.querySelectorAll(`.pdf-hitbox[data-seg-idx="${segIdx}"]`);
+      if (newBoxes.length > 0) {
+        newBoxes.forEach(el => el.classList.add('active-highlight'));
+        if (shouldScroll && state.autoScroll) {
+          newBoxes[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      } else if (seg.page && shouldScroll && state.autoScroll) {
+        goToPage(seg.page);
+      }
+
+      saveReadingProgress();
+    }
+
+    function jumpToSegment(segIdx, autoPlay = true) {
+      if (segIdx < 0 || segIdx >= state.segments.length) return;
+      const seg = state.segments[segIdx];
+      const audio = document.getElementById('reader-audio');
+      if (audio && state.audioUrl) {
+        audio.currentTime = getEffectiveStart(seg);
+        if (autoPlay) audio.play().catch(() => {});
+      }
+      setActiveSegment(segIdx, true);
+    }
+
+    // ==================== ĐIỀU KHIỂN AUDIO ====================
+    function setupAudioEvents() {
+      const audio = document.getElementById('reader-audio');
+      const seekBar = document.getElementById('audio-seek-bar');
+
+      audio.addEventListener('play', () => {
+        document.getElementById('icon-play').classList.add('hidden');
+        document.getElementById('icon-pause').classList.remove('hidden');
+      });
+      audio.addEventListener('pause', () => {
+        document.getElementById('icon-play').classList.remove('hidden');
+        document.getElementById('icon-pause').classList.add('hidden');
+        saveReadingProgress();
+      });
+
+      audio.addEventListener('timeupdate', () => {
+        const t = audio.currentTime;
+        document.getElementById('audio-current-time').textContent = formatTime(t);
+        if (!seekBar._dragging) seekBar.value = t;
+
+        // Tìm đoạn tương ứng với thời điểm hiện tại
+        if (state.segments.length > 0) {
+          let found = -1;
+          for (let i = 0; i < state.segments.length; i++) {
+            const s = getEffectiveStart(state.segments[i]);
+            const e = getEffectiveEnd(state.segments[i]);
+            if (t >= s && t < e) {
+              found = i;
+              break;
+            }
+          }
+          if (found !== -1 && found !== state.activeSegmentIndex) {
+            setActiveSegment(found, true);
+          }
+        }
+
+        // Lưu tiến trình định kỳ mỗi 4 giây
+        if (Date.now() - state.lastSavedTime > 4000) {
+          state.lastSavedTime = Date.now();
+          saveReadingProgress();
+        }
+      });
+
+      seekBar.addEventListener('mousedown', () => { seekBar._dragging = true; });
+      seekBar.addEventListener('touchstart', () => { seekBar._dragging = true; });
+      seekBar.addEventListener('input', () => {
+        document.getElementById('audio-current-time').textContent = formatTime(parseFloat(seekBar.value));
+      });
+      const finishSeek = () => {
+        seekBar._dragging = false;
+        audio.currentTime = parseFloat(seekBar.value);
+      };
+      seekBar.addEventListener('change', finishSeek);
+      seekBar.addEventListener('mouseup', () => { seekBar._dragging = false; });
+      seekBar.addEventListener('touchend', () => { seekBar._dragging = false; });
+    }
+
+    function togglePlayPause() {
+      const audio = document.getElementById('reader-audio');
+      if (!audio.src) {
+        showToast('Chưa có file Audio để phát.', 'warning');
+        return;
+      }
+      if (audio.paused) audio.play().catch(() => {});
+      else audio.pause();
+    }
+
+    function skipAudio(sec) {
+      const audio = document.getElementById('reader-audio');
+      if (!audio.src) return;
+      audio.currentTime = Math.max(0, Math.min(audio.duration || 0, audio.currentTime + sec));
+    }
+
+    function setPlaybackRate(rate) {
+      document.getElementById('reader-audio').playbackRate = rate;
+    }
+
+    function setVolume(vol) {
+      const audio = document.getElementById('reader-audio');
+      audio.volume = vol;
+      audio.muted = vol === 0;
+    }
+
+    function toggleMute() {
+      const audio = document.getElementById('reader-audio');
+      audio.muted = !audio.muted;
+      document.getElementById('audio-volume').value = audio.muted ? 0 : audio.volume;
+    }
+
+    // ==================== ĐỒNG BỘ (SYNC POPOVER) ====================
+    function toggleSyncPopover(force) {
+      const pop = document.getElementById('sync-popover');
+      if (typeof force === 'boolean') pop.classList.toggle('hidden', !force);
+      else pop.classList.toggle('hidden');
+    }
+
+    function adjustSyncOffset(delta) {
+      state.syncOffset = Number((state.syncOffset + delta).toFixed(2));
+      document.getElementById('sync-offset-val').textContent = `${state.syncOffset >= 0 ? '+' : ''}${state.syncOffset.toFixed(1)}s`;
+      saveReadingProgress();
+    }
+
+    function resetSyncOffset() {
+      state.syncOffset = 0;
+      document.getElementById('sync-offset-val').textContent = '0.0s';
+      saveReadingProgress();
+    }
+
+    function calibrateAnchorForActiveSegment() {
+      if (state.activeSegmentIndex < 0 || !state.segments[state.activeSegmentIndex]) {
+        showToast('Hãy bấm chọn 1 đoạn chữ trên PDF trước khi gắn mốc.', 'warning');
+        return;
+      }
+      const seg = state.segments[state.activeSegmentIndex];
+      const audio = document.getElementById('reader-audio');
+      const nowTime = audio ? audio.currentTime : 0;
+
+      // Thay thế nếu đã có anchor gần đó
+      state.anchors = state.anchors.filter(a => Math.abs(a.unit - seg.from_i) > 0.5);
+      state.anchors.push({ unit: seg.from_i, time: nowTime });
+      recomputeInterpolatedTimings();
+      saveReadingProgress();
+
+      document.getElementById('sync-anchor-info').textContent = `Đã gắn ${state.anchors.length} mốc neo (Đoạn #${state.activeSegmentIndex + 1} → ${formatTime(nowTime)}).`;
+      showToast(`Đã hiệu chỉnh mốc thời gian tại ${formatTime(nowTime)}`, 'success');
+    }
+
+    // ==================== PHỤ ĐỀ KÉO THẢ KIỂU YOUTUBE ====================
+    function toggleSubtitles(force) {
+      state.showSubtitles = typeof force === 'boolean' ? force : !state.showSubtitles;
+      document.getElementById('subtitle-box').classList.toggle('hidden', !state.showSubtitles);
+      const btn = document.getElementById('btn-toggle-sub');
+      btn.className = state.showSubtitles
+        ? 'px-2.5 py-1.5 rounded-lg bg-blue-500/20 text-blue-300 border border-blue-400/30 text-xs font-medium transition'
+        : 'px-2.5 py-1.5 rounded-lg bg-white/10 text-slate-400 border border-transparent text-xs font-medium transition';
+    }
+
+    function changeSubFontSize(delta) {
+      state.subFontSize = Math.max(12, Math.min(34, state.subFontSize + delta));
+      document.getElementById('sub-vi').style.fontSize = `${state.subFontSize}px`;
+      document.getElementById('sub-fr').style.fontSize = `${Math.max(11, state.subFontSize - 5)}px`;
+      saveReadingProgress();
+    }
+
+    function cycleSubOpacity() {
+      state.subOpacityIndex = (state.subOpacityIndex + 1) % SUB_OPACITIES.length;
+      document.getElementById('subtitle-box').style.background = `rgba(15, 17, 21, ${SUB_OPACITIES[state.subOpacityIndex]})`;
+    }
+
+    function toggleSubFR() {
+      state.showSubFR = !state.showSubFR;
+      updateSubFRUI();
+      saveReadingProgress();
+    }
+
+    function updateSubFRUI() {
+      document.getElementById('sub-fr').classList.toggle('hidden', !state.showSubFR);
+      const btn = document.getElementById('btn-sub-fr');
+      btn.className = state.showSubFR
+        ? 'px-1.5 py-0.5 rounded bg-blue-500/40 hover:bg-blue-500/60 text-white font-semibold'
+        : 'px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/25 text-slate-400';
+    }
+
+    function setupDraggableSubtitle() {
+      const box = document.getElementById('subtitle-box');
+      let dragging = false;
+      let startX = 0, startY = 0, origLeft = 0, origTop = 0;
+
+      const onStart = (clientX, clientY, target) => {
+        if (target.closest('button')) return;
+        dragging = true;
+        const rect = box.getBoundingClientRect();
+        box.style.transform = 'none';
+        box.style.bottom = 'auto';
+        box.style.left = `${rect.left}px`;
+        box.style.top = `${rect.top}px`;
+        startX = clientX;
+        startY = clientY;
+        origLeft = rect.left;
+        origTop = rect.top;
+      };
+
+      const onMove = (clientX, clientY) => {
+        if (!dragging) return;
+        const dx = clientX - startX;
+        const dy = clientY - startY;
+        const maxLeft = window.innerWidth - box.offsetWidth - 8;
+        const maxTop = window.innerHeight - box.offsetHeight - 8;
+        const newLeft = Math.max(8, Math.min(maxLeft, origLeft + dx));
+        const newTop = Math.max(54, Math.min(maxTop, origTop + dy));
+        box.style.left = `${newLeft}px`;
+        box.style.top = `${newTop}px`;
+      };
+
+      const onEnd = () => {
+        if (!dragging) return;
+        dragging = false;
+        saveReadingProgress();
+      };
+
+      box.addEventListener('mousedown', (e) => onStart(e.clientX, e.clientY, e.target));
+      window.addEventListener('mousemove', (e) => onMove(e.clientX, e.clientY));
+      window.addEventListener('mouseup', onEnd);
+
+      box.addEventListener('touchstart', (e) => {
+        if (e.touches[0]) onStart(e.touches[0].clientX, e.touches[0].clientY, e.target);
+      }, { passive: true });
+      window.addEventListener('touchmove', (e) => {
+        if (dragging && e.touches[0]) onMove(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+      window.addEventListener('touchend', onEnd);
+    }
+
+    // ==================== XUẤT 1 FILE SÁCH NÓI ĐỘC LẬP (.HTML) ====================
+    async function exportStandaloneHTML(liteMode = false) {
+      const info = state.mode === 'reader' && state.segments.length
+        ? { segments: state.segments, mode: state.timingMode, maxToI: state.maxToI }
+        : getActiveSegmentsFromStudio();
+
+      if (!liteMode && (!state.pdfFile && !state.pdfBase64)) {
+        showToast('Vui lòng nạp file PDF trước khi xuất file độc lập.', 'warning');
+        return;
+      }
+
+      showToast(liteMode ? 'Đang tạo file HTML gọn nhẹ...' : 'Đang đóng gói PDF + Audio + Trình đọc vào 1 file HTML...', 'info');
+
+      try {
+        let pdfB64 = null;
+        let audioB64 = null;
+        if (!liteMode) {
+          pdfB64 = state.pdfBase64 || (state.pdfFile ? await fileToBase64(state.pdfFile) : null);
+          audioB64 = state.audioBase64 || (state.audioFile ? await fileToBase64(state.audioFile) : null);
+        }
+
+        const payload = {
+          liteMode,
+          pdfFileName: state.pdfFileName || 'SachNoi.pdf',
+          audioFileName: state.audioFileName || 'Audio.mp3',
+          pdfBase64: pdfB64,
+          audioBase64: audioB64,
+          segments: info ? info.segments : [],
+          timingMode: info ? info.mode : 'none',
+          maxToI: info ? info.maxToI : 1,
+          syncOffset: state.syncOffset,
+          anchors: state.anchors
+        };
+
+        // An toàn tuyệt đối tránh vỡ thẻ script khi serialize JSON
+        const safeJson = JSON.stringify(payload).replace(/<\/script>/gi, '<' + '\\/script>');
+
+        const stylesContent = document.getElementById('app-styles').textContent;
+        const scriptContent = document.getElementById('app-script').textContent;
+        const bodyClone = document.body.cloneNode(true);
+        // Xóa thẻ script cũ trong clone để chèn lại gọn gàng
+        bodyClone.querySelectorAll('script').forEach(s => s.remove());
+        // Xóa nội dung trang PDF tạm trong DOM
+        const hostInClone = bodyClone.querySelector('#pdf-pages-host');
+        if (hostInClone) hostInClone.innerHTML = '';
+
+        const openScript = '<' + 'script>';
+        const closeScript = '<' + '/script>';
+
+        const html = `<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${(state.pdfFileName || 'Sách Nói PDF').replace(/</g, '&lt;')} — Sách Nói PDF Thông Minh</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com">${closeScript}
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js">${closeScript}
+  <style id="app-styles">${stylesContent}</style>
+</head>
+<body class="h-full flex flex-col">
+${bodyClone.innerHTML}
+${openScript}
+window.__STANDALONE_DATA__ = ${safeJson};
+${closeScript}
+<script id="app-script">
+${scriptContent}
+${closeScript}
+</body>
+</html>`;
+
+        const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        const cleanName = (state.pdfFileName || 'sach-noi').replace(/\.pdf$/i, '');
+        a.download = `${cleanName}${liteMode ? '-gon-nhe' : '-sach-noi'}.html`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+        showToast('Đã xuất thành công 1 file Sách Nói (.html)!', 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Có lỗi khi xuất file HTML (có thể file quá lớn vượt RAM trình duyệt).', 'error');
+      }
+    }
+
+    // ==================== KHỞI TẠO CHẾ ĐỘ ĐỘC LẬP (STANDALONE) ====================
+    async function bootStandaloneIfPresent() {
+      const data = window.__STANDALONE_DATA__;
+      if (!data) return false;
+
+      state.isStandalone = true;
+      state.pdfFileName = data.pdfFileName || 'Sách Nói PDF';
+      state.audioFileName = data.audioFileName || '';
+      state.segments = data.segments || [];
+      state.timingMode = data.timingMode || 'none';
+      state.maxToI = data.maxToI || 1;
+      state.syncOffset = data.syncOffset || 0;
+      state.anchors = data.anchors || [];
+      state.pdfBase64 = data.pdfBase64 || null;
+      state.audioBase64 = data.audioBase64 || null;
+
+      // Ẩn nút quay lại Studio trên file độc lập
+      const backBtn = document.getElementById('btn-back-studio');
+      if (backBtn) backBtn.classList.add('hidden');
+
+      switchMode('reader');
+
+      if (data.liteMode) {
+        document.getElementById('lite-loader-banner').classList.remove('hidden');
+        document.getElementById('lite-pdf-input').addEventListener('change', async (e) => {
+          if (e.target.files[0]) {
+            await handlePDFFile(e.target.files[0]);
+            await initReaderSession();
+          }
+        });
+        document.getElementById('lite-audio-input').addEventListener('change', (e) => {
+          if (e.target.files[0]) {
+            handleAudioFile(e.target.files[0]);
+            initReaderSession();
+          }
+        });
+        showToast('Vui lòng chọn lại file PDF & Audio cục bộ để bắt đầu đọc.', 'info');
+        return true;
+      }
+
+      if (data.audioBase64) {
+        state.audioUrl = data.audioBase64;
+      }
+
+      if (data.pdfBase64) {
+        const bytes = base64ToUint8Array(data.pdfBase64);
+        state.pdfDoc = await pdfjsLib.getDocument({ data: bytes }).promise;
+        state.totalPages = state.pdfDoc.numPages;
+      }
+
+      await initReaderSession();
+      return true;
+    }
+
+    // ==================== PHÍM TẮT & KHỞI ĐỘNG ====================
+    window.addEventListener('keydown', (e) => {
+      if (state.mode !== 'reader') return;
+      const tag = (e.target.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+
+      if (e.code === 'Space') {
+        e.preventDefault();
+        togglePlayPause();
+      } else if (e.code === 'ArrowLeft') {
+        e.preventDefault();
+        skipAudio(-5);
+      } else if (e.code === 'ArrowRight') {
+        e.preventDefault();
+        skipAudio(5);
+      }
+    });
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      setupDropzone('pdf-dropzone', 'pdf-file-input', handlePDFFile);
+      setupDropzone('audio-dropzone', 'audio-file-input', handleAudioFile);
+      setupAudioEvents();
+      setupDraggableSubtitle();
+
+      document.getElementById('raw-json-input').addEventListener('input', () => {
+        analyzeRawJSONInput();
+        updateStep1Status();
+      });
+
+      document.getElementById('raw-json-file-input').addEventListener('change', async (e) => {
+        if (e.target.files[0]) {
+          document.getElementById('raw-json-input').value = await e.target.files[0].text();
+          analyzeRawJSONInput();
+          updateStep1Status();
+          showToast('Đã nạp file dữ liệu Bước 1', 'success');
+        }
+      });
+
+      document.getElementById('final-json-file-input').addEventListener('change', async (e) => {
+        if (e.target.files[0]) {
+          document.getElementById('final-json-input').value = await e.target.files[0].text();
+          updateStep1Status();
+          showToast('Đã nạp file JSON thành phẩm Bước 3', 'success');
+        }
+      });
+
+      // Tự động mở chế độ Reader nếu là file HTML độc lập đã xuất
+      await bootStandaloneIfPresent();
+    });
+  </script>
+</body>
+</html>
