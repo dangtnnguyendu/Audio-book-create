@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sách Nói PDF Thông Minh — Động Cơ Ước Lượng Vùng Đọc &amp; Bù Sót YouTube ASR</title>
+  <title>Sách Nói PDF Thông Minh — AI Semantic Region Aligner &amp; Reader</title>
   <!-- Google Fonts: Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -29,12 +29,12 @@
     ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.45); border-radius: 9999px; }
     ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.72); }
 
-    /* Reader PDF Page & Passage Overlays */
+    /* Reader PDF Page & Soft Region Highlighting */
     .pdf-page-wrapper {
       position: relative;
       margin: 0 auto 22px auto;
       background: #ffffff;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
       border-radius: 6px;
       overflow: hidden;
     }
@@ -54,28 +54,42 @@
       pointer-events: auto;
       cursor: pointer;
       border-radius: 3px;
-      transition: background-color 0.16s ease, box-shadow 0.16s ease, outline 0.16s ease;
+      transition: background-color 0.16s ease, box-shadow 0.16s ease;
       mix-blend-mode: multiply;
     }
     .pdf-block-box:hover {
-      background-color: rgba(99, 102, 241, 0.18);
+      background-color: rgba(99, 102, 241, 0.14);
     }
-    /* Passive gap-bridged visual hint when toggle is ON */
-    .show-gaps .pdf-block-box.status-gap_bridged:not(.active-block) {
-      background-color: rgba(56, 189, 248, 0.10);
-      outline: 1px dashed rgba(14, 165, 233, 0.35);
+    .pdf-block-box.status-skipped {
+      pointer-events: none;
+      background-color: transparent !important;
+      box-shadow: none !important;
     }
-    /* Active Anchored Block: Soft amber/gold + left accent */
-    .pdf-block-box.active-block.status-anchored {
-      background-color: rgba(255, 214, 64, 0.42);
-      box-shadow: inset 3px 0 0 0 rgba(217, 119, 6, 0.9);
+    /* Active Normal / AI-Anchored / Interpolated Region */
+    .pdf-block-box.active-block.status-ai_anchored,
+    .pdf-block-box.active-block.status-ai_interpolated {
+      background-color: rgba(250, 204, 21, 0.28);
+      box-shadow: inset 3px 0 0 0 #eab308;
     }
-    /* Active Estimated or ASR-Gap Bridged Block: Soft sky-blue/cyan + dashed outline */
-    .pdf-block-box.active-block.status-estimated,
-    .pdf-block-box.active-block.status-gap_bridged {
-      background-color: rgba(56, 189, 248, 0.34);
-      outline: 1.5px dashed rgba(14, 165, 233, 0.78);
-      box-shadow: inset 3px 0 0 0 rgba(2, 132, 199, 0.9);
+    /* Active ASR Gap-Bridged Region */
+    .pdf-block-box.active-block.status-ai_gap_bridged {
+      background-color: rgba(99, 102, 241, 0.24);
+      box-shadow: inset 3px 0 0 0 #6366f1;
+    }
+    /* Floating Gap Pill inside PDF overlay */
+    .gap-floating-badge {
+      position: absolute;
+      z-index: 25;
+      pointer-events: none;
+      background: #4f46e5;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      box-shadow: 0 4px 12px rgba(79, 70, 229, 0.45);
+      white-space: nowrap;
+      transform: translateY(-110%);
     }
 
     /* Draggable YouTube-Style Subtitle Box */
@@ -87,7 +101,6 @@
       transition: background-color 0.2s ease;
     }
 
-    /* Toast animation */
     @keyframes toastIn {
       from { opacity: 0; transform: translateY(10px) scale(0.96); }
       to { opacity: 1; transform: translateY(0) scale(1); }
@@ -101,14 +114,14 @@
   <header id="global-topbar" class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
     <div class="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-3">
       <div class="flex items-center gap-3 min-w-0">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-sky-500 text-white flex items-center justify-center shadow-md shrink-0">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center shadow-md shrink-0">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
           </svg>
         </div>
         <div class="min-w-0">
           <h1 class="text-sm sm:text-lg font-extrabold text-slate-900 truncate leading-tight">Sách Nói PDF Thông Minh</h1>
-          <p class="text-[11px] sm:text-xs text-slate-500 truncate">Động Cơ Ước Lượng Vùng Đọc &amp; Bù Sót YouTube ASR (Anchor-and-Bridge)</p>
+          <p class="text-[11px] sm:text-xs text-slate-500 truncate">AI Semantic Region Aligner &amp; Reader · Kiến trúc AI Semantic Block-Map</p>
         </div>
       </div>
 
@@ -126,17 +139,17 @@
   <!-- ==================== STUDIO MODE ==================== -->
   <main id="studio-view" class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-6 space-y-6">
 
-    <!-- Interactive Demo Banner -->
-    <div class="bg-gradient-to-r from-indigo-600 via-blue-600 to-sky-600 rounded-2xl p-4 sm:p-5 text-white shadow-lg flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+    <!-- Demo Banner -->
+    <div class="bg-gradient-to-r from-indigo-600 via-violet-600 to-purple-600 rounded-2xl p-4 sm:p-5 text-white shadow-lg flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
       <div class="space-y-1">
         <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 text-xs font-semibold">
-          <span>🧭</span> Thuật toán 4 lớp: Điểm Neo &amp; Bù Khoảng Trống (Anchor-and-Bridge)
+          <span>🧠</span> AI Semantic Block-Map · Tiết kiệm 75–90% Token đầu vào &amp; 95% Token đầu ra
         </div>
-        <h2 class="text-base sm:text-lg font-bold">Tự ước lượng vùng đang đọc · Tự bù đoạn bị bản chép lời YouTube bỏ sót</h2>
-        <p class="text-xs sm:text-sm text-sky-100">Không cần khớp từng từ cứng nhắc. Chịu lỗi nghe nhầm ASR, tự nối quỹ đạo đọc liên tục khi YouTube mất phụ đề 15–30 giây.</p>
+        <h2 class="text-base sm:text-lg font-bold">AI tự phân biệt bìa/chú thích (SKIP) và đoạn YouTube ASR bị sót (GAP)</h2>
+        <p class="text-xs sm:text-sm text-indigo-100">Chạy trực tiếp 1-Click với Gemini API hoặc Copy/Paste 1 lần sang mọi Chatbot miễn phí.</p>
       </div>
       <button onclick="loadDemoData()" class="shrink-0 px-4 py-2.5 rounded-xl bg-white text-indigo-700 hover:bg-indigo-50 font-bold text-xs sm:text-sm shadow-md transition flex items-center gap-2">
-        <span>🎬</span> Nạp dữ liệu mẫu Demo (Mô phỏng YouTube ASR bị sót 2 đoạn &amp; sai chính tả)
+        <span>🎬</span> Nạp dữ liệu mẫu Demo (Les Misérables)
       </button>
     </div>
 
@@ -146,72 +159,64 @@
         <div class="flex items-center gap-2.5">
           <span class="w-7 h-7 rounded-lg bg-indigo-600 text-white font-bold text-sm flex items-center justify-center">1</span>
           <div>
-            <h3 class="font-bold text-slate-900 text-sm sm:text-base">BƯỚC 1: Nạp PDF, Âm thanh &amp; Bản chép lời YouTube / SRT / JSON</h3>
-            <p class="text-xs text-slate-500">Hỗ trợ dán trực tiếp bản chép lời YouTube có timestamp, phụ đề SRT/VTT hoặc mảng JSON</p>
+            <h3 class="font-bold text-slate-900 text-sm sm:text-base">BƯỚC 1: Nạp Sách PDF, Âm thanh &amp; Bản chép lời YouTube / SRT / JSON</h3>
+            <p class="text-xs text-slate-500">Tách khối vùng đọc PDF (B0, B1...) kèm nhãn gợi ý [?nhiễu] và nén cụm thời gian (C0, C1...)</p>
           </div>
         </div>
         <span id="step1-status-badge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">Chưa đủ dữ liệu</span>
       </div>
 
       <div class="p-5 grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <!-- 1. PDF Upload & Extraction Options -->
+        <!-- 1. PDF Upload -->
         <div class="flex flex-col gap-3">
           <label class="text-xs font-bold uppercase tracking-wider text-slate-500">1. Sách PDF (.pdf)</label>
-          <div id="pdf-dropzone" class="border-2 border-dashed border-slate-300 hover:border-indigo-400 bg-slate-50/60 hover:bg-indigo-50/30 rounded-xl p-4 text-center cursor-pointer transition flex flex-col items-center justify-center min-h-[120px]">
+          <div id="pdf-dropzone" class="border-2 border-dashed border-slate-300 hover:border-indigo-400 bg-slate-50/60 hover:bg-indigo-50/30 rounded-xl p-4 text-center cursor-pointer transition flex flex-col items-center justify-center min-h-[116px]">
             <input type="file" id="pdf-file-input" accept=".pdf,application/pdf" class="hidden" />
             <svg class="w-8 h-8 text-indigo-500 mb-1.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
             </svg>
             <p id="pdf-status-text" class="text-xs sm:text-sm font-semibold text-slate-700">Kéo thả hoặc bấm chọn file PDF</p>
-            <p id="pdf-meta-text" class="text-[11px] text-slate-500 mt-0.5">PDF.js 3.11.174 · Gom vùng đọc tự động</p>
+            <p id="pdf-meta-text" class="text-[11px] text-slate-500 mt-0.5">PDF.js 3.11.174 · Tọa độ chuẩn hóa 0..1</p>
           </div>
 
           <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 space-y-2.5 text-xs">
             <div class="flex items-center justify-between gap-2">
               <span class="font-semibold text-slate-600">Phạm vi trang:</span>
               <div class="flex items-center gap-1.5">
-                <input id="pdf-page-from" type="number" min="1" value="1" class="w-16 px-2 py-1 text-center font-semibold rounded-lg border border-slate-300 bg-white outline-none focus:ring-2 focus:ring-indigo-500" />
+                <input id="pdf-page-from" type="number" min="1" value="1" onchange="rebuildBlocksAndRefresh()" class="w-16 px-2 py-1 text-center font-semibold rounded-lg border border-slate-300 bg-white outline-none focus:ring-2 focus:ring-indigo-500" />
                 <span class="text-slate-400">–</span>
-                <input id="pdf-page-to" type="number" min="1" value="1" class="w-16 px-2 py-1 text-center font-semibold rounded-lg border border-slate-300 bg-white outline-none focus:ring-2 focus:ring-indigo-500" />
+                <input id="pdf-page-to" type="number" min="1" value="1" onchange="rebuildBlocksAndRefresh()" class="w-16 px-2 py-1 text-center font-semibold rounded-lg border border-slate-300 bg-white outline-none focus:ring-2 focus:ring-indigo-500" />
               </div>
             </div>
             <div class="flex items-center justify-between gap-2">
-              <span class="font-semibold text-slate-600">Độ mịn vùng tô:</span>
-              <select id="block-granularity" onchange="rebuildBlocksIfReady()" class="px-2 py-1 rounded-lg border border-slate-300 bg-white font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500">
-                <option value="chunk" selected>Theo cụm câu (~20–35 từ)</option>
-                <option value="paragraph">Theo đoạn văn (~50–90 từ)</option>
+              <span class="font-semibold text-slate-600">Cỡ khối đọc (B):</span>
+              <select id="block-granularity" onchange="rebuildBlocksAndRefresh()" class="px-2 py-1 rounded-lg border border-slate-300 bg-white font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="compact">Gọn (~20–35 từ/khối)</option>
+                <option value="paragraph" selected>Đoạn văn (~40–75 từ)</option>
+                <option value="wide">Vùng rộng (~80–130 từ)</option>
               </select>
             </div>
-            <label class="flex items-center gap-2 cursor-pointer select-none text-slate-700 font-medium pt-0.5">
-              <input type="checkbox" id="opt-filter-hf" checked onchange="rebuildBlocksIfReady()" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500" />
-              <span>Lọc tiêu đề / số trang / chú thích</span>
-            </label>
           </div>
         </div>
 
         <!-- 2. Audio Upload -->
         <div class="flex flex-col gap-3">
-          <label class="text-xs font-bold uppercase tracking-wider text-slate-500">2. Âm thanh Sách nói (.mp3, .wav, .m4a, .ogg)</label>
-          <div id="audio-dropzone" class="border-2 border-dashed border-slate-300 hover:border-indigo-400 bg-slate-50/60 hover:bg-indigo-50/30 rounded-xl p-4 text-center cursor-pointer transition flex flex-col items-center justify-center min-h-[120px]">
+          <label class="text-xs font-bold uppercase tracking-wider text-slate-500">2. Âm thanh Sách nói (.mp3, .wav, .m4a)</label>
+          <div id="audio-dropzone" class="border-2 border-dashed border-slate-300 hover:border-indigo-400 bg-slate-50/60 hover:bg-indigo-50/30 rounded-xl p-4 text-center cursor-pointer transition flex flex-col items-center justify-center min-h-[116px]">
             <input type="file" id="audio-file-input" accept=".mp3,.wav,.m4a,.ogg,audio/*" class="hidden" />
-            <svg class="w-8 h-8 text-sky-500 mb-1.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <svg class="w-8 h-8 text-violet-500 mb-1.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/>
             </svg>
             <p id="audio-status-text" class="text-xs sm:text-sm font-semibold text-slate-700">Kéo thả hoặc bấm chọn file Audio</p>
-            <p id="audio-meta-text" class="text-[11px] text-slate-500 mt-0.5">Tự đọc thời lượng để tính tốc độ đọc (ký tự/giây)</p>
+            <p id="audio-meta-text" class="text-[11px] text-slate-500 mt-0.5">Tự đọc thời lượng để nội suy tỷ lệ</p>
           </div>
           <audio id="studio-audio-preview" controls class="w-full h-10 rounded-lg hidden"></audio>
-          <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 text-xs text-slate-600 space-y-1">
-            <div class="font-semibold text-slate-700">Độ nhạy điểm neo (Fuzzy Threshold): <span id="threshold-val" class="text-indigo-700 font-bold">0.28</span></div>
-            <input id="anchor-threshold" type="range" min="0.15" max="0.55" step="0.02" value="0.28" oninput="document.getElementById('threshold-val').textContent=this.value" class="w-full accent-indigo-600 cursor-pointer h-1.5" />
-            <div class="flex justify-between text-[10px] text-slate-400">
-              <span>0.15 (Rất thoáng cho ASR nhiễu)</span>
-              <span>0.55 (Chặt hơn)</span>
-            </div>
+          <div class="bg-indigo-50/70 rounded-xl p-3 border border-indigo-100 text-[11px] text-indigo-800 leading-relaxed">
+            <b>Mẹo:</b> Bản dịch tiếng Việt (<code class="bg-white px-1 rounded">vi</code>) và tên nhân vật (<code class="bg-white px-1 rounded">speaker</code>) trong JSON sẽ được lưu cục bộ để hiển thị phụ đề — <b>không gửi lên AI</b> nhằm tiết kiệm tối đa token.
           </div>
         </div>
 
-        <!-- 3. Smart Transcript Input -->
+        <!-- 3. Transcript Upload / Paste -->
         <div class="flex flex-col gap-2">
           <div class="flex items-center justify-between gap-2">
             <label class="text-xs font-bold uppercase tracking-wider text-slate-500">3. Bản chép lời YouTube / SRT / JSON</label>
@@ -222,153 +227,218 @@
           </div>
           <textarea id="transcript-input" rows="7" placeholder="Dán trực tiếp bản chép lời YouTube:
 0:00
-En 1815, M. Myriel était évêque de Digne...
+En 1815, Monsieur Charles-François...
 0:06
 C'était un vieillard d'environ 75 ans...
 
-Hoặc dán phụ đề SRT/VTT hoặc mảng JSON..." class="w-full flex-1 p-3 text-xs font-mono rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none resize-none"></textarea>
+Hoặc dán SRT / VTT / mảng JSON (start/end hoặc from_i/to_i)..." class="w-full flex-1 p-3 text-xs font-mono rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none resize-none"></textarea>
           <div class="flex items-center justify-between text-xs">
             <span id="transcript-format-badge" class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-medium">Chưa có dữ liệu</span>
-            <span id="transcript-count-label" class="font-bold text-slate-700">0 dòng</span>
+            <span id="transcript-count-label" class="font-bold text-slate-700">0 dòng → 0 cụm C</span>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- ==================== BƯỚC 2: ĐỘNG CƠ ƯỚC LƯỢNG & BÙ SÓT ==================== -->
+    <!-- ==================== BƯỚC 2: AI SEMANTIC BLOCK-MAP ==================== -->
     <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
       <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70">
         <div class="flex items-center gap-2.5">
           <span class="w-7 h-7 rounded-lg bg-indigo-600 text-white font-bold text-sm flex items-center justify-center">2</span>
           <div>
-            <h3 class="font-bold text-slate-900 text-sm sm:text-base">BƯỚC 2: Động Cơ Ước Lượng Vùng Đọc &amp; Bù Sót YouTube ASR</h3>
-            <p class="text-xs text-slate-500">Khớp điểm neo đơn điệu (LIS) · Nội suy tốc độ đọc liên tục · Tự điền vùng bị YouTube bỏ sót</p>
+            <h3 class="font-bold text-slate-900 text-sm sm:text-base">BƯỚC 2: Bộ Tạo Bản Đồ Ngữ Nghĩa AI (AI-First Semantic Alignment)</h3>
+            <p class="text-xs text-slate-500">Nén thông minh đầu vào &amp; yêu cầu AI chỉ trả về Bản đồ ánh xạ siêu gọn (SKIP + MAP)</p>
           </div>
         </div>
-        <button onclick="runFullAlignmentPipeline()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm shadow-md transition flex items-center gap-2">
-          <span>⚡</span> Chạy Thuật Toán Ước Lượng &amp; Bù Sót (0 Token)
-        </button>
+
+        <!-- Compression Level Selector -->
+        <div class="flex items-center gap-2 text-xs">
+          <span class="font-semibold text-slate-600">Mức nén:</span>
+          <select id="compression-level" onchange="refreshPromptAndStats()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-indigo-700 outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="ultra">Siêu nén (~85% · 5 đầu + 4 cuối)</option>
+            <option value="semantic" selected>Chuẩn ngữ nghĩa (~70% · 8 đầu + 6 cuối)</option>
+            <option value="detail">Chi tiết (~45% · Giữ gần toàn văn)</option>
+          </select>
+        </div>
       </div>
 
       <div class="p-5 space-y-5">
-        <!-- 4-Card Diagnostic Dashboard -->
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
-            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Tổng vùng đọc PDF</div>
-            <div id="diag-total-blocks" class="text-2xl font-extrabold text-slate-900 mt-1">0</div>
-            <div id="diag-speed-info" class="text-[11px] text-slate-500 mt-0.5">Tốc độ TB: — ký tự/giây</div>
+        <!-- 6-Card Live Token Savings Dashboard -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <div class="text-[11px] font-bold text-slate-500 uppercase">Khối PDF (B)</div>
+            <div id="stat-blocks" class="text-xl font-extrabold text-slate-900 mt-0.5">0</div>
+            <div id="stat-noise-hint" class="text-[10px] text-slate-500">0 nghi nhiễu</div>
           </div>
-
-          <div class="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5">
-            <div class="text-[11px] font-bold uppercase tracking-wider text-amber-700">● Điểm neo tin cậy</div>
-            <div id="diag-anchored" class="text-2xl font-extrabold text-amber-700 mt-1">0</div>
-            <div class="text-[11px] text-amber-600 mt-0.5">Khớp trực tiếp &amp; qua lọc LIS</div>
+          <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <div class="text-[11px] font-bold text-slate-500 uppercase">Cụm Audio (C)</div>
+            <div id="stat-cues" class="text-xl font-extrabold text-slate-900 mt-0.5">0</div>
+            <div class="text-[10px] text-slate-500">Đã nén ~15-25s</div>
           </div>
-
-          <div class="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5">
-            <div class="text-[11px] font-bold uppercase tracking-wider text-indigo-700">◐ Ước lượng tương đối</div>
-            <div id="diag-estimated" class="text-2xl font-extrabold text-indigo-700 mt-1">0</div>
-            <div class="text-[11px] text-indigo-600 mt-0.5">ASR nhiễu / sai chính tả</div>
+          <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <div class="text-[11px] font-bold text-slate-500 uppercase">Token gốc</div>
+            <div id="stat-raw-tok" class="text-xl font-extrabold text-slate-700 mt-0.5">0</div>
+            <div class="text-[10px] text-slate-500">Chưa tối ưu</div>
           </div>
-
-          <div class="rounded-xl border border-sky-200 bg-sky-50/70 p-3.5">
-            <div class="text-[11px] font-bold uppercase tracking-wider text-sky-700">◌ Vùng bù sót ASR</div>
-            <div id="diag-bridged" class="text-2xl font-extrabold text-sky-700 mt-1">0</div>
-            <div class="text-[11px] text-sky-600 mt-0.5">Đoạn PDF bị YouTube bỏ sót</div>
+          <div class="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3">
+            <div class="text-[11px] font-bold text-indigo-700 uppercase">Token sau nén</div>
+            <div id="stat-comp-tok" class="text-xl font-extrabold text-indigo-700 mt-0.5">0</div>
+            <div class="text-[10px] text-indigo-600">Gửi 1 lần duy nhất</div>
+          </div>
+          <div class="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3">
+            <div class="text-[11px] font-bold text-emerald-700 uppercase">% Tiết kiệm</div>
+            <div id="stat-savings" class="text-xl font-extrabold text-emerald-700 mt-0.5">0%</div>
+            <div class="text-[10px] text-emerald-600">Siêu nhẹ đầu vào</div>
+          </div>
+          <div class="rounded-xl border border-violet-200 bg-violet-50/70 p-3">
+            <div class="text-[11px] font-bold text-violet-700 uppercase">Token đầu ra AI</div>
+            <div id="stat-out-tok" class="text-xl font-extrabold text-violet-700 mt-0.5">~0</div>
+            <div class="text-[10px] text-violet-600">Cam kết 1-Shot</div>
           </div>
         </div>
 
-        <!-- Visual Reading Trajectory Timeline Bar -->
-        <div class="space-y-2">
-          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span class="font-bold text-slate-700">Biểu đồ Quỹ đạo Đọc Liên tục (Click từng vùng để xem chi tiết)</span>
-            <div class="flex items-center gap-3 text-[11px] font-medium">
-              <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-sm bg-amber-400 inline-block"></span> Điểm neo</span>
-              <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-sm bg-indigo-400 inline-block"></span> Ước lượng</span>
-              <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-sm bg-sky-400 inline-block border border-dashed border-sky-700"></span> Bù sót YouTube ASR</span>
+        <!-- 2 Ways to Intervene with AI -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <!-- Path 1: 1-Click Gemini API -->
+          <div class="rounded-xl border-2 border-indigo-200 bg-gradient-to-br from-indigo-50/70 to-white p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div class="font-bold text-sm text-indigo-950 flex items-center gap-1.5">
+                <span>✨</span> Cách 1: Chạy AI Trực Tiếp (Gemini API)
+              </div>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700">1-Click · Tự chia lô</span>
+            </div>
+            <p class="text-xs text-slate-600">Tự động gọi Gemini để nhận diện chính xác bìa/chú thích (<code class="bg-white px-1 rounded">SKIP</code>) và đoạn YouTube ASR bị sót (<code class="bg-white px-1 rounded">GAP</code>), tự giải mã sang Bước 3.</p>
+            <div class="flex items-center gap-2">
+              <input id="gemini-api-key" type="password" placeholder="Tùy chọn: Nhập Gemini API Key cá nhân (nếu chạy trên GitHub Pages)" onchange="saveUserApiKey(this.value)" class="flex-1 px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="btn-run-gemini" onclick="runGeminiAutoAlignment()" class="flex-1 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm shadow-md transition flex items-center justify-center gap-2">
+                <span>🚀</span> Chạy AI Nhận Diện Tự Động (Gemini)
+              </button>
+            </div>
+            <div id="gemini-progress-box" class="hidden text-xs font-semibold text-indigo-700 bg-indigo-100/70 px-3 py-2 rounded-lg flex items-center gap-2">
+              <span class="inline-block w-3.5 h-3.5 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin"></span>
+              <span id="gemini-progress-text">Đang gửi bản đồ ngữ nghĩa tới Gemini...</span>
             </div>
           </div>
-          <div id="trajectory-bar" class="w-full h-9 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden flex items-stretch p-1 gap-0.5">
-            <div class="w-full flex items-center justify-center text-xs text-slate-400">Chạy thuật toán để hiển thị quỹ đạo đọc...</div>
-          </div>
-        </div>
 
-        <!-- Detected ASR-Skipped Passages Expandable Table -->
-        <details id="gaps-details" open class="rounded-xl border border-slate-200 overflow-hidden">
-          <summary class="px-4 py-3 bg-slate-50 hover:bg-slate-100 cursor-pointer text-xs sm:text-sm font-bold text-slate-800 flex items-center justify-between select-none">
-            <span>📋 Danh sách vùng đọc PDF &amp; các đoạn bù sót YouTube ASR (<span id="gaps-table-count">0</span> vùng)</span>
-            <span class="text-xs font-normal text-slate-500">Bấm để thu gọn / mở rộng</span>
-          </summary>
-          <div class="max-h-72 overflow-auto border-t border-slate-200">
-            <table class="w-full text-left border-collapse text-xs">
-              <thead class="bg-slate-100 text-slate-600 font-bold sticky top-0 z-10">
-                <tr>
-                  <th class="py-2 px-3 w-14">Vùng</th>
-                  <th class="py-2 px-2 w-16">Trang</th>
-                  <th class="py-2 px-2 w-28">Thời gian ước lượng</th>
-                  <th class="py-2 px-2 w-32">Trạng thái</th>
-                  <th class="py-2 px-3">Nội dung vùng PDF (nguyên văn)</th>
-                </tr>
-              </thead>
-              <tbody id="blocks-diag-tbody" class="divide-y divide-slate-100 bg-white">
-                <tr><td colspan="5" class="py-6 text-center text-slate-400">Chưa có dữ liệu. Hãy nạp dữ liệu hoặc bấm nút Demo phía trên.</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </details>
-
-        <!-- Layer 4: Collapsible Sparse-Anchor AI Helper (95% Token Savings) -->
-        <details class="rounded-xl border border-indigo-200 bg-indigo-50/30 overflow-hidden">
-          <summary class="px-4 py-3 cursor-pointer text-xs sm:text-sm font-bold text-indigo-900 flex items-center justify-between select-none">
-            <span>🤖 Trợ lý AI Mốc Neo Thưa (Tùy chọn · Siêu tiết kiệm 95% token cho file siêu nhiễu)</span>
-            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700">1-Shot ~15 dòng</span>
-          </summary>
-          <div class="p-4 border-t border-indigo-100 space-y-3 bg-white">
-            <p class="text-xs text-slate-600">Nếu audio/transcript quá nhiễu hoặc bị cắt ghép nhiều, chỉ cần copy khung xương siêu gọn bên dưới gửi cho ChatGPT/Gemini, AI sẽ trả về 10–20 dòng mốc neo (<code class="bg-slate-100 px-1 rounded">MM:SS | page | 3_từ_đầu</code>). Dán vào ô dưới để khóa chặt quỹ đạo!</p>
+          <!-- Path 2: Free Copy/Paste for Any Chatbot -->
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div class="font-bold text-sm text-slate-900 flex items-center gap-1.5">
+                <span>📋</span> Cách 2: Copy/Paste 1 lần (Mọi Chatbot miễn phí)
+              </div>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">ChatGPT · Claude · Gemini</span>
+            </div>
+            <p class="text-xs text-slate-600">Copy lệnh siêu nén bên dưới dán vào Chatbot bất kỳ, sau đó copy kết quả <code class="bg-white px-1 rounded">SKIP: / MAP:</code> dán vào Bước 3.</p>
             <div class="flex flex-wrap items-center gap-2">
-              <button onclick="copySparseAnchorPrompt()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs transition">
-                📋 Tạo &amp; Copy Lệnh Mốc Neo Thưa cho AI
+              <button onclick="copyCompressedPrompt()" class="flex-1 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs sm:text-sm shadow-sm transition">
+                📋 Tạo &amp; Copy Lệnh Siêu Nén
               </button>
-              <button onclick="applyManualSparseAnchors()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition">
-                ✓ Áp dụng Mốc Neo &amp; Tính lại Quỹ đạo
+              <button onclick="downloadCompressedPrompt()" class="px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold text-xs sm:text-sm transition">
+                ⬇ Tải (.txt)
               </button>
             </div>
-            <textarea id="sparse-anchors-input" rows="4" placeholder="Dán mốc neo dạng:
-00:05 | 1 | En 1815 Charles
-00:26 | 2 | Il marchait souvent" class="w-full p-2.5 text-xs font-mono rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none"></textarea>
+            <details class="text-xs">
+              <summary class="cursor-pointer font-semibold text-indigo-700 hover:underline select-none">Xem trước lệnh siêu nén gửi cho AI</summary>
+              <pre id="prompt-preview-box" class="mt-2 p-3 rounded-xl bg-slate-900 text-slate-100 font-mono text-[11px] max-h-48 overflow-auto whitespace-pre-wrap">Hãy nạp PDF và bản chép lời ở Bước 1 để tạo lệnh...</pre>
+            </details>
           </div>
-        </details>
+        </div>
       </div>
     </section>
 
-    <!-- ==================== BƯỚC 3: ĐỌC SÁCH NÓI & XUẤT FILE ==================== -->
-    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
-      <div class="flex items-center gap-2.5">
-        <span class="w-7 h-7 rounded-lg bg-indigo-600 text-white font-bold text-sm flex items-center justify-center">3</span>
-        <div>
-          <h3 class="font-bold text-slate-900 text-sm sm:text-base">BƯỚC 3: Mở Trình Đọc Sách Nói &amp; Xuất File Độc Lập</h3>
-          <p class="text-xs text-slate-500">Bấm vào bất kỳ vùng PDF nào (kể cả vùng bù sót) để nhảy audio ngay lập tức</p>
+    <!-- ==================== BƯỚC 3: GIẢI NÉN, KIỂM DUYỆT & XUẤT FILE ==================== -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70">
+        <div class="flex items-center gap-2.5">
+          <span class="w-7 h-7 rounded-lg bg-indigo-600 text-white font-bold text-sm flex items-center justify-center">3</span>
+          <div>
+            <h3 class="font-bold text-slate-900 text-sm sm:text-base">BƯỚC 3: Giải Nén Bản Đồ AI, Kiểm Duyệt &amp; Mở Đọc Sách Nói</h3>
+            <p class="text-xs text-slate-500">Tự động nhận diện định dạng SKIP + MAP hoặc JSON · Nội suy mượt theo số từ qua đoạn ASR bị sót</p>
+          </div>
         </div>
+        <span id="coverage-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">Chưa dựng quỹ đạo</span>
       </div>
 
-      <div id="large-file-warning" class="hidden rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
-        ⚠️ Tổng dung lượng PDF + Audio vượt quá 100 MB. Khi xuất file HTML độc lập, hệ thống sẽ dùng chế độ <b>Lite Mode (.html nhẹ)</b> để tránh tràn bộ nhớ trình duyệt.
-      </div>
+      <div class="p-5 space-y-5">
+        <!-- AI Output Paste Area -->
+        <div class="space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="text-xs font-bold uppercase tracking-wider text-slate-500">Kết quả Bản đồ AI (SKIP + MAP hoặc JSON)</label>
+            <button onclick="loadDemoAIMap()" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 hover:underline">
+              ✨ Nạp Bản đồ AI mẫu (cho Demo)
+            </button>
+          </div>
+          <textarea id="ai-map-input" rows="5" placeholder="SKIP: B0, B5, B6
+MAP:
+B1=C0
+B2=C1
+B3=C2
+B4-B7=GAP(C2..C3)|ASR sót đoạn miêu tả...
+B8=C3" class="w-full p-3 text-xs font-mono rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none"></textarea>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button onclick="decodeAIMapAndBuildTrajectory()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm shadow-sm transition">
+              ⚡ Giải mã Bản đồ AI &amp; Dựng Quỹ đạo Đọc
+            </button>
+            <button onclick="runLocalFallbackAlignment()" class="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm transition">
+              🧭 Khớp sơ bộ không cần AI (Dự phòng)
+            </button>
+          </div>
+        </div>
 
-      <div class="flex flex-wrap items-center gap-3">
-        <button onclick="openReaderMode()" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm shadow-md transition flex items-center gap-2">
-          <span>🎧</span> Mở Đọc Sách Nói Ngay
-        </button>
-        <button onclick="exportStandaloneHTML()" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs sm:text-sm shadow-sm transition flex items-center gap-2">
-          <span>📦</span> Xuất 1 File Sách Nói Độc Lập (.html)
-        </button>
+        <!-- Visual Audit Table -->
+        <div class="space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="font-bold text-xs sm:text-sm text-slate-800">Bảng Kiểm Duyệt &amp; Tinh Chỉnh Nhanh theo từng Khối</div>
+            <div class="flex flex-wrap items-center gap-1.5 text-xs">
+              <button onclick="setAuditFilter('all')" id="flt-all" class="px-2.5 py-1 rounded-full bg-slate-900 text-white font-semibold">Tất cả (<span id="cnt-all">0</span>)</button>
+              <button onclick="setAuditFilter('anchored')" id="flt-anchored" class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-semibold">Mốc AI (<span id="cnt-anchored">0</span>)</button>
+              <button onclick="setAuditFilter('gap')" id="flt-gap" class="px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-800 font-semibold">Bù ASR sót (<span id="cnt-gap">0</span>)</button>
+              <button onclick="setAuditFilter('skipped')" id="flt-skipped" class="px-2.5 py-1 rounded-full bg-slate-200 text-slate-700 font-semibold">SKIP (<span id="cnt-skipped">0</span>)</button>
+            </div>
+          </div>
+
+          <div class="max-h-80 overflow-auto rounded-xl border border-slate-200">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="bg-slate-100 text-slate-600 font-bold sticky top-0 z-10">
+                <tr>
+                  <th class="py-2 px-2.5 w-14">Khối</th>
+                  <th class="py-2 px-2 w-12">Tr.</th>
+                  <th class="py-2 px-2 w-28">Giây bắt đầu</th>
+                  <th class="py-2 px-2 w-32">Trạng thái</th>
+                  <th class="py-2 px-2.5">Nội dung khối PDF &amp; Ghi chú AI</th>
+                  <th class="py-2 px-2 w-36 text-right">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="audit-tbody" class="divide-y divide-slate-100 bg-white">
+                <tr><td colspan="6" class="py-6 text-center text-slate-400">Chưa có dữ liệu. Hãy nạp dữ liệu hoặc bấm nút Demo phía trên.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Large File Warning -->
+        <div id="large-file-warning" class="hidden rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+          ⚠️ Tổng dung lượng PDF + Audio vượt quá 100 MB. Hệ thống sẽ xuất theo <b>Chế độ HTML gọn nhẹ (Lite Mode)</b> để đảm bảo mượt mà trên trình duyệt.
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex flex-wrap items-center gap-3 pt-1">
+          <button onclick="openReaderMode()" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm shadow-md transition flex items-center gap-2">
+            <span>🎧</span> Mở Đọc Sách Nói Ngay
+          </button>
+          <button onclick="exportStandaloneHTML()" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs sm:text-sm shadow-sm transition flex items-center gap-2">
+            <span>📦</span> Xuất 1 File Sách Nói Độc Lập (.html)
+          </button>
+        </div>
       </div>
     </section>
   </main>
 
   <!-- ==================== SMART READER MODE ==================== -->
   <div id="reader-view" class="hidden fixed inset-0 z-50 bg-[#2b2d30] text-slate-100 flex flex-col">
-    <!-- Compact Dark PDF Toolbar -->
+    <!-- Top Dark Toolbar -->
     <div class="bg-[#1e2022] border-b border-white/10 px-2 sm:px-4 py-2 flex items-center justify-between gap-2 shrink-0">
       <div class="flex items-center gap-2 min-w-0">
         <button id="btn-back-studio" onclick="switchMode('studio')" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold shrink-0 transition">
@@ -377,7 +447,7 @@ Hoặc dán phụ đề SRT/VTT hoặc mảng JSON..." class="w-full flex-1 p-3 
         <span id="reader-doc-title" class="text-xs sm:text-sm font-bold text-slate-100 truncate">Sách Nói PDF</span>
       </div>
 
-      <!-- Page Nav -->
+      <!-- Page Navigation -->
       <div class="flex items-center gap-1 bg-black/30 px-2 py-1 rounded-lg border border-white/10">
         <button onclick="readerJumpPage(-1)" class="w-6 h-6 rounded hover:bg-white/15 text-xs">◀</button>
         <input id="reader-page-input" type="number" min="1" value="1" onchange="readerGoToPage(this.value)" class="w-10 bg-transparent text-center text-xs font-bold outline-none" />
@@ -385,46 +455,45 @@ Hoặc dán phụ đề SRT/VTT hoặc mảng JSON..." class="w-full flex-1 p-3 
         <button onclick="readerJumpPage(1)" class="w-6 h-6 rounded hover:bg-white/15 text-xs">▶</button>
       </div>
 
-      <!-- Tools -->
+      <!-- Controls -->
       <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
         <div class="hidden md:flex items-center gap-1 bg-black/30 px-1.5 py-1 rounded-lg border border-white/10">
           <button onclick="readerChangeZoom(-0.15)" class="w-6 h-6 rounded hover:bg-white/15 text-xs font-bold">−</button>
-          <span id="reader-zoom-label" class="text-xs font-semibold w-10 text-center">100%</span>
+          <span id="reader-zoom-label" class="text-xs font-semibold w-10 text-center">115%</span>
           <button onclick="readerChangeZoom(0.15)" class="w-6 h-6 rounded hover:bg-white/15 text-xs font-bold">+</button>
           <button onclick="readerFitWidth()" class="px-1.5 py-0.5 rounded hover:bg-white/15 text-[11px] text-slate-300">Vừa</button>
         </div>
 
         <button id="btn-autoscroll" onclick="toggleAutoScroll()" class="px-2 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold transition">
-          Cuộn: Bật
-        </button>
-        <button id="btn-show-gaps" onclick="toggleShowGaps()" class="px-2 py-1.5 rounded-lg bg-sky-600 text-white text-xs font-semibold transition">
-          Vùng bù sót
+          Tự cuộn: Bật
         </button>
         <button onclick="toggleSubtitleBox()" class="px-2 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold transition hidden sm:inline-block">
           Phụ đề
         </button>
 
-        <!-- Sync & Live Anchor Calibration Popover -->
+        <!-- Sync & Quick Pin Popover -->
         <div class="relative">
           <button onclick="toggleSyncPopover()" class="px-2 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold transition">
             ⏱ Đồng bộ
           </button>
           <div id="sync-popover" class="hidden absolute right-0 top-10 w-72 bg-[#1e2022] border border-white/15 rounded-xl shadow-2xl p-3.5 space-y-3 z-50">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-slate-200">Độ lệch thời gian (Offset)</span>
+              <span class="text-xs font-bold text-slate-200">Chỉnh lệch thời gian (Offset)</span>
               <span id="sync-offset-val" class="text-xs font-mono font-bold text-amber-400">0.0s</span>
             </div>
             <div class="grid grid-cols-5 gap-1">
+              <button onclick="adjustOffset(-1)" class="py-1 rounded bg-white/10 hover:bg-white/20 text-[11px] font-semibold">-1s</button>
               <button onclick="adjustOffset(-0.5)" class="py-1 rounded bg-white/10 hover:bg-white/20 text-[11px] font-semibold">-0.5s</button>
-              <button onclick="adjustOffset(-0.1)" class="py-1 rounded bg-white/10 hover:bg-white/20 text-[11px] font-semibold">-0.1s</button>
               <button onclick="resetOffset()" class="py-1 rounded bg-white/15 hover:bg-white/25 text-[11px] font-bold">0</button>
-              <button onclick="adjustOffset(0.1)" class="py-1 rounded bg-white/10 hover:bg-white/20 text-[11px] font-semibold">+0.1s</button>
               <button onclick="adjustOffset(0.5)" class="py-1 rounded bg-white/10 hover:bg-white/20 text-[11px] font-semibold">+0.5s</button>
+              <button onclick="adjustOffset(1)" class="py-1 rounded bg-white/10 hover:bg-white/20 text-[11px] font-semibold">+1s</button>
             </div>
             <div class="pt-2.5 border-t border-white/10 space-y-2">
-              <p class="text-[11px] text-slate-300 leading-snug">Gắn điểm neo trực tiếp cho vùng đang chọn/đang hiển thị vào đúng giây hiện tại của audio và tính lại toàn bộ đường cong quỹ đạo:</p>
               <button onclick="pinLiveAnchorHere()" class="w-full py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition">
-                🎯 Gắn điểm neo trực tiếp tại trang này
+                📌 Ghim đoạn đang nghe vào khối này
+              </button>
+              <button onclick="markCurrentBlockSkipped()" class="w-full py-1.5 rounded-lg bg-white/10 hover:bg-rose-500/80 text-slate-200 font-semibold text-xs transition">
+                🚫 Đánh dấu bỏ qua (SKIP) khối này
               </button>
             </div>
           </div>
@@ -438,7 +507,7 @@ Hoặc dán phụ đề SRT/VTT hoặc mảng JSON..." class="w-full flex-1 p-3 
 
     <!-- Lite-Mode Local File Reloader -->
     <div id="lite-reloader-banner" class="hidden bg-amber-500 text-slate-950 px-4 py-2 text-xs font-semibold flex flex-wrap items-center justify-between gap-2">
-      <span>⚡ Chế độ Lite (file nhẹ): Chọn lại file PDF và Audio gốc trên máy để đọc.</span>
+      <span>⚡ Chế độ HTML gọn nhẹ: Chọn lại file PDF và Audio gốc trên máy để đọc.</span>
       <div class="flex items-center gap-2">
         <label class="px-2.5 py-1 rounded bg-slate-900 text-white cursor-pointer">
           Chọn PDF <input type="file" accept=".pdf" onchange="handleLitePdfReload(event)" class="hidden" />
@@ -449,8 +518,8 @@ Hoặc dán phụ đề SRT/VTT hoặc mảng JSON..." class="w-full flex-1 p-3 
       </div>
     </div>
 
-    <!-- Scrollable PDF Container -->
-    <div id="reader-scroll-container" class="flex-1 overflow-y-auto px-3 sm:px-6 py-6 relative show-gaps">
+    <!-- Scrollable PDF Pages Container -->
+    <div id="reader-scroll-container" class="flex-1 overflow-y-auto px-3 sm:px-6 py-6 relative">
       <div id="reader-pages-host" class="max-w-full mx-auto"></div>
     </div>
 
@@ -459,6 +528,7 @@ Hoặc dán phụ đề SRT/VTT hoặc mảng JSON..." class="w-full flex-1 p-3 
       <div class="flex items-center justify-between gap-2 mb-1.5 text-[11px] text-slate-300">
         <div class="flex items-center gap-1.5 min-w-0">
           <span class="opacity-60">⠿</span>
+          <span id="sub-speaker-pill" class="hidden px-2 py-0.5 rounded-full bg-white/15 text-white font-bold"></span>
           <span id="sub-status-pill" class="px-2 py-0.5 rounded-full bg-amber-500/25 text-amber-200 font-bold truncate">● Sẵn sàng</span>
         </div>
         <div class="flex items-center gap-1 shrink-0" onmousedown="event.stopPropagation()" ontouchstart="event.stopPropagation()">
@@ -470,16 +540,15 @@ Hoặc dán phụ đề SRT/VTT hoặc mảng JSON..." class="w-full flex-1 p-3 
         </div>
       </div>
       <p id="sub-text-orig" class="text-amber-200/95 font-medium leading-snug mb-1" style="font-size: 14px;">...</p>
-      <p id="sub-text-main" class="text-white font-semibold leading-snug" style="font-size: 17px;">Nhấn Play hoặc bấm vào bất kỳ vùng PDF nào để bắt đầu nghe.</p>
+      <p id="sub-text-main" class="text-white font-semibold leading-snug" style="font-size: 17px;">Nhấn Play hoặc bấm vào bất kỳ khối văn bản PDF nào để bắt đầu nghe.</p>
     </div>
 
     <!-- Bottom Audio Player Bar -->
     <div class="bg-[#1e2022] border-t border-white/10 px-3 sm:px-5 py-2.5 shrink-0 space-y-1.5">
-      <!-- Progress Slider + Visual Anchor/Gap Markers -->
       <div class="flex items-center gap-3 text-xs font-mono text-slate-300">
         <span id="audio-cur-time" class="w-12 text-right">00:00</span>
         <div class="relative flex-1 flex items-center">
-          <div id="slider-markers-track" class="absolute inset-x-0 h-1.5 rounded-full overflow-hidden flex pointer-events-none opacity-65"></div>
+          <div id="slider-markers-track" class="absolute inset-x-0 h-1.5 rounded-full overflow-hidden flex pointer-events-none opacity-70"></div>
           <input id="audio-seek-slider" type="range" min="0" max="100" step="0.05" value="0" class="relative z-10 w-full accent-indigo-500 cursor-pointer h-1.5 bg-transparent" />
         </div>
         <span id="audio-dur-time" class="w-12">00:00</span>
@@ -495,17 +564,17 @@ Hoặc dán phụ đề SRT/VTT hoặc mảng JSON..." class="w-full flex-1 p-3 
             <option value="1.75" class="text-slate-900">1.75x</option>
             <option value="2" class="text-slate-900">2.0x</option>
           </select>
-          <span id="reader-block-counter" class="text-xs text-slate-400 font-semibold hidden sm:inline">Vùng 0 / 0</span>
+          <span id="reader-block-counter" class="text-xs text-slate-400 font-semibold hidden sm:inline">Khối 0 / 0</span>
         </div>
 
         <div class="flex items-center gap-1.5 sm:gap-2">
-          <button onclick="jumpBlock(-1)" title="Vùng trước" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold">⏮</button>
+          <button onclick="jumpBlock(-1)" title="Khối trước" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold">⏮</button>
           <button onclick="seekRelative(-5)" title="Lùi 5 giây" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold">-5s</button>
           <button id="btn-play-pause" onclick="togglePlayPause()" class="w-10 h-10 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white flex items-center justify-center shadow-lg text-base font-bold transition">
             ▶
           </button>
           <button onclick="seekRelative(5)" title="Tới 5 giây" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold">+5s</button>
-          <button onclick="jumpBlock(1)" title="Vùng tiếp" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold">⏭</button>
+          <button onclick="jumpBlock(1)" title="Khối tiếp" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold">⏭</button>
         </div>
 
         <div class="flex items-center gap-1.5">
@@ -521,7 +590,7 @@ Hoặc dán phụ đề SRT/VTT hoặc mảng JSON..." class="w-full flex-1 p-3 
   <!-- Toast Container -->
   <div id="toast-container" class="fixed bottom-5 right-5 z-[100] flex flex-col gap-2 pointer-events-none"></div>
 
-  <!-- Embedded Standalone Payload Slot -->
+  <!-- Embedded Standalone Payload -->
   <script id="standalone-payload" type="application/json">null</script>
 
   <script>
@@ -548,19 +617,22 @@ Hoặc dán phụ đề SRT/VTT hoặc mảng JSON..." class="w-full flex-1 p-3 
       audioSize: 0,
       audioDuration: 0,
 
-      // Layer 1: Continuous PDF Reading Blocks
-      pdfBlocks: [],        // [{ id, page, text, normText, tokens, trigrams, charStart, charEnd, charLen, boxes, status, estStart, estEnd, matchedSegId, score }]
-      totalChars: 0,
+      // PDF Reading Blocks: B0, B1, B2...
+      // { idx, code:'B0', page, text, wordCount, isNoiseHint, boxes:[{x,y,w,h}], status:'ai_anchored'|'ai_interpolated'|'ai_gap_bridged'|'skipped', start, end, cueIdx, aiNote }
+      pdfBlocks: [],
 
-      // Layer 2: Parsed Transcript & Anchors
-      transcriptSegs: [],   // [{ id, start, end, text, vi, speaker }]
-      manualAnchors: [],    // [{ time, blockIdx, source }]
-      hardAnchors: [],      // [{ time, blockIdx, charPos, segIdx, score }]
+      // Parsed Transcript & Cue Clusters: C0, C1, C2...
+      transcriptSegs: [], // [{ id, start, end, text, vi, speaker }]
+      cueClusters: [],    // [{ idx, code:'C0', start, end, text, segIds }]
+
+      // AI Anchors & Gap Metadata
+      aiAnchors: [],      // [{ blockIdx, time, cueIdx, source:'ai'|'live' }]
+      aiGapNotes: {},     // { [blockIdx]: "ASR sót đoạn..." }
+      auditFilter: 'all',
 
       // Reader State
       readerZoom: 1.15,
       autoScroll: true,
-      showGaps: true,
       showSub: true,
       showSubOrig: true,
       subFontSize: 17,
@@ -581,7 +653,7 @@ Hoặc dán phụ đề SRT/VTT hoặc mảng JSON..." class="w-full flex-1 p-3 
     ];
 
     // =========================================================================
-    // 2. UTILITIES & NORMALIZATION
+    // 2. UTILITIES
     // =========================================================================
     function showToast(msg, type = 'info') {
       const container = document.getElementById('toast-container');
@@ -627,6 +699,10 @@ Hoặc dán phụ đề SRT/VTT hoặc mảng JSON..." class="w-full flex-1 p-3 
       return parts[0];
     }
 
+    function estimateTokens(str) {
+      return Math.ceil(String(str || '').length / 3.8);
+    }
+
     function copyTextToClipboard(text) {
       const ta = document.createElement('textarea');
       ta.value = text;
@@ -656,87 +732,51 @@ Hoặc dán phụ đề SRT/VTT hoặc mảng JSON..." class="w-full flex-1 p-3 
       return String(str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
     }
 
-    const FR_NUM_RULES = [
-      [/\bquinze\s+mille\b/g, '15000'],
-      [/\bcinq\s+cents?\b/g, '500'],
-      [/\bsoixante[- ]quinze\b/g, '75'],
-      [/\bvingt[- ]six\b/g, '26'],
-      [/\bdix[- ]huit\b/g, '18'],
-      [/\bquinze\b/g, '15'],
-      [/\bdouze\b/g, '12'],
-      [/\bdix\b/g, '10'],
-      [/\bsix\b/g, '6'],
-      [/\bcinq\b/g, '5']
-    ];
-
     function normalizeText(str) {
-      if (!str) return '';
-      let s = String(str)
+      return String(str || '')
         .replace(/[’‘`´]/g, "'")
         .replace(/\bM\.\s*/g, 'monsieur ')
-        .replace(/\bMme\.?\s*/gi, 'madame ')
-        .replace(/\bMlle\.?\s*/gi, 'mademoiselle ')
         .toLowerCase()
         .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '');
-      for (const [rx, rep] of FR_NUM_RULES) s = s.replace(rx, rep);
-      return s.replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
-    }
-
-    function makeCharTrigrams(normStr) {
-      const s = normStr.replace(/\s+/g, ' ');
-      const set = new Set();
-      if (s.length < 3) {
-        if (s) set.add(s);
-        return set;
-      }
-      for (let i = 0; i <= s.length - 3; i++) set.add(s.slice(i, i + 3));
-      return set;
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
     }
 
     // =========================================================================
-    // 3. LAYER 1: CONTINUOUS PDF BODY STREAM BUILDER (buildPdfBlockStream)
+    // 3. PDF BLOCK STREAM EXTRACTOR (B0, B1, B2... + [?nhiễu])
     // =========================================================================
     async function buildPdfBlockStream() {
       if (!APP.pdfDoc) return [];
       const fromP = Math.max(1, parseInt(document.getElementById('pdf-page-from').value) || 1);
       const toP = Math.min(APP.totalPages, parseInt(document.getElementById('pdf-page-to').value) || APP.totalPages);
-      const granularity = document.getElementById('block-granularity').value; // 'chunk' | 'paragraph'
-      const filterHF = document.getElementById('opt-filter-hf').checked;
-      const targetWords = granularity === 'paragraph' ? 62 : 24;
+      const gran = document.getElementById('block-granularity').value;
+      const targetWords = gran === 'compact' ? 26 : (gran === 'wide' ? 95 : 52);
 
       const blocks = [];
-      let charCursor = 0;
 
       for (let p = fromP; p <= toP; p++) {
         const page = await APP.pdfDoc.getPage(p);
         const vp = page.getViewport({ scale: 1 });
         const tc = await page.getTextContent();
 
-        // Map items to normalized 0..1 coordinates
         const rawItems = [];
         for (const it of tc.items) {
           if (!it.str || !it.str.trim()) continue;
           const tx = pdfjsLib.Util.transform(vp.transform, it.transform);
           const fontH = Math.hypot(tx[2], tx[3]) || 10;
-          const x = tx[4] / vp.width;
-          const y = (tx[5] - fontH) / vp.height;
-          const w = (it.width || (it.str.length * fontH * 0.5)) / vp.width;
-          const h = (fontH * 1.2) / vp.height;
-
-          // Filter likely headers/footers/page numbers/tiny footnotes
-          if (filterHF) {
-            const trimmed = it.str.trim();
-            const isTopBottom = y < 0.06 || y > 0.94;
-            if (isTopBottom && (trimmed.length <= 6 || /^\d{1,4}$/.test(trimmed))) continue;
-            if (fontH < 7.2 && y > 0.82) continue;
-          }
-
-          rawItems.push({ str: it.str.trim(), x: Math.max(0, x), y: Math.max(0, y), w: Math.min(1, w), h: Math.min(1, h) });
+          const x = Math.max(0, tx[4] / vp.width);
+          const y = Math.max(0, (tx[5] - fontH) / vp.height);
+          const w = Math.min(1, (it.width || (it.str.length * fontH * 0.5)) / vp.width);
+          const h = Math.min(1, (fontH * 1.2) / vp.height);
+          rawItems.push({ str: it.str.trim(), x, y, w, h, fontH });
         }
 
-        // Group items into visual lines (by Y proximity)
+        // Natural reading order: top-to-bottom, left-to-right
         rawItems.sort((a, b) => Math.abs(a.y - b.y) < 0.012 ? a.x - b.x : a.y - b.y);
+
+        // Group into visual lines
         const lines = [];
         for (const it of rawItems) {
           const last = lines[lines.length - 1];
@@ -747,57 +787,68 @@ Hoặc dán phụ đề SRT/VTT hoặc mảng JSON..." class="w-full flex-1 p-3 
             last.x = minX;
             last.w = maxX - minX;
             last.h = Math.max(last.h, it.h);
+            last.avgFont = (last.avgFont + it.fontH) / 2;
           } else {
-            lines.push({ text: it.str, x: it.x, y: it.y, w: it.w, h: it.h });
+            lines.push({ text: it.str, x: it.x, y: it.y, w: it.w, h: it.h, avgFont: it.fontH });
           }
         }
 
-        // Group lines into logical reading blocks
+        // Median font size on page to detect footnotes
+        const fonts = lines.map(l => l.avgFont).sort((a, b) => a - b);
+        const medianFont = fonts.length ? fonts[Math.floor(fonts.length / 2)] : 11;
+
         let curLines = [];
-        let curWordCount = 0;
+        let curWords = 0;
 
         const flushBlock = () => {
           if (!curLines.length) return;
           const text = curLines.map(l => l.text).join(' ').replace(/\s+/g, ' ').trim();
-          const normText = normalizeText(text);
-          const tokens = normText.split(' ').filter(Boolean);
-          const charStart = charCursor;
-          const charLen = Math.max(1, text.length);
-          charCursor += charLen + 1;
+          const words = text.split(/\s+/).filter(Boolean);
+          const avgY = curLines.reduce((s, l) => s + l.y, 0) / curLines.length;
+          const avgF = curLines.reduce((s, l) => s + l.avgFont, 0) / curLines.length;
 
+          // Heuristic [?nhiễu] hint for AI
+          const isPageNum = /^\d{1,4}$/.test(text) && (avgY < 0.1 || avgY > 0.88);
+          const isSmallFootnote = avgF < medianFont * 0.82 && avgY > 0.78;
+          const isPublisher = /biblioth[eè]que|collection|copyright|isbn|note de l['’]?\s*[eé]diteur/i.test(text);
+          const isNoiseHint = isPageNum || isSmallFootnote || isPublisher;
+
+          const idx = blocks.length;
           blocks.push({
-            id: blocks.length + 1,
+            idx,
+            code: `B${idx}`,
             page: p,
             text,
-            normText,
-            tokens,
-            trigrams: makeCharTrigrams(normText),
-            charStart,
-            charEnd: charCursor - 1,
-            charLen,
+            wordCount: Math.max(1, words.length),
+            isNoiseHint,
             boxes: curLines.map(l => ({ x: l.x, y: l.y, w: l.w, h: l.h })),
-            status: 'gap_bridged',
-            estStart: 0,
-            estEnd: 0,
-            matchedSegId: null,
-            score: 0
+            status: 'ai_interpolated',
+            start: 0,
+            end: 0,
+            cueIdx: -1,
+            aiNote: ''
           });
           curLines = [];
-          curWordCount = 0;
+          curWords = 0;
         };
 
         for (let i = 0; i < lines.length; i++) {
           const ln = lines[i];
           const prev = curLines[curLines.length - 1];
-          const bigVerticalGap = prev && (ln.y - (prev.y + prev.h)) > 0.022;
+          const bigGap = prev && (ln.y - (prev.y + prev.h)) > 0.02;
+          const fontShift = prev && Math.abs(ln.avgFont - prev.avgFont) > 2.2;
+          const singleNum = /^\d{1,4}$/.test(ln.text.trim());
 
-          if (bigVerticalGap && curWordCount >= 8) flushBlock();
-
+          if ((bigGap || fontShift || singleNum) && curLines.length) flushBlock();
           curLines.push(ln);
-          curWordCount += ln.text.split(/\s+/).filter(Boolean).length;
+          curWords += ln.text.split(/\s+/).filter(Boolean).length;
 
-          const endsSentence = /[.!?»"]$/.test(ln.text);
-          if (curWordCount >= targetWords && (endsSentence || curWordCount >= targetWords + 12)) {
+          if (singleNum) {
+            flushBlock();
+            continue;
+          }
+          const endsSent = /[.!?»"]$/.test(ln.text);
+          if (curWords >= targetWords && (endsSent || curWords >= targetWords + 15)) {
             flushBlock();
           }
         }
@@ -805,434 +856,609 @@ Hoặc dán phụ đề SRT/VTT hoặc mảng JSON..." class="w-full flex-1 p-3 
       }
 
       APP.pdfBlocks = blocks;
-      APP.totalChars = Math.max(1, charCursor);
       return blocks;
     }
 
     // =========================================================================
-    // 4. MULTI-FORMAT YOUTUBE TRANSCRIPT / SRT / VTT / JSON PARSER
+    // 4. TRANSCRIPT PARSER & CUE CLUSTERING (C0, C1, C2...)
     // =========================================================================
+    function recoverTruncatedJSON(str) {
+      let s = str.trim();
+      const m = s.match(/```(?:json)?\s*([\s\S]*?)```/i);
+      if (m) s = m[1].trim();
+      try { return JSON.parse(s); } catch (_) {}
+      const lastObj = s.lastIndexOf('}');
+      if (lastObj > 0 && s.startsWith('[')) {
+        try { return JSON.parse(s.slice(0, lastObj + 1) + ']'); } catch (_) {}
+      }
+      return null;
+    }
+
     function parseTranscriptInput(raw) {
       if (!raw || !raw.trim()) return { format: 'empty', segs: [] };
       const text = raw.trim();
 
-      // 1) Try JSON
+      // 1) JSON
       if (text.startsWith('[') || text.includes('```json')) {
-        let jStr = text;
-        const m = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
-        if (m) jStr = m[1].trim();
-        try {
-          const arr = JSON.parse(jStr);
-          if (Array.isArray(arr) && arr.length) {
-            const hasTime = arr.some(x => typeof x.start === 'number');
-            const dur = APP.audioDuration > 0 ? APP.audioDuration : arr.length * 4;
-            const maxTo = Math.max(...arr.map(x => Number(x.to_i) || 0), 1);
-            const segs = arr.map((x, idx) => {
-              let s = typeof x.start === 'number' ? x.start : ((Number(x.from_i ?? idx) / maxTo) * dur);
-              let e = typeof x.end === 'number' ? x.end : ((Number(x.to_i ?? (idx + 1)) / maxTo) * dur);
-              return {
-                id: idx + 1,
-                start: s,
-                end: Math.max(s + 0.5, e),
-                text: String(x.fr || x.text || x.original || '').trim(),
-                vi: String(x.vi || '').trim(),
-                speaker: String(x.speaker || '').trim()
-              };
-            }).filter(x => x.text);
-            return { format: 'JSON', segs };
-          }
-        } catch (_) {}
+        const arr = recoverTruncatedJSON(text);
+        if (Array.isArray(arr) && arr.length) {
+          const dur = APP.audioDuration > 0 ? APP.audioDuration : arr.length * 4;
+          const maxTo = Math.max(...arr.map(x => Number(x.to_i) || 0), 1);
+          const segs = arr.map((x, i) => {
+            const s = typeof x.start === 'number' ? x.start : ((Number(x.from_i ?? i) / maxTo) * dur);
+            const e = typeof x.end === 'number' ? x.end : ((Number(x.to_i ?? (i + 1)) / maxTo) * dur);
+            return {
+              id: i + 1,
+              start: s,
+              end: Math.max(s + 0.5, e),
+              text: String(x.fr || x.text || x.original || '').trim(),
+              vi: String(x.vi || '').trim(),
+              speaker: String(x.speaker || '').trim()
+            };
+          }).filter(x => x.text);
+          return { format: 'JSON', segs };
+        }
       }
 
-      // 2) Try SRT / WebVTT
+      // 2) SRT / WebVTT
       if (/-->/.test(text)) {
-        const blocks = text.replace(/^WEBVTT[^\n]*\n+/i, '').split(/\r?\n\r?\n+/);
+        const parts = text.replace(/^WEBVTT[^\n]*\n+/i, '').split(/\r?\n\r?\n+/);
         const segs = [];
-        for (const b of blocks) {
-          const lines = b.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-          const arrowIdx = lines.findIndex(l => l.includes('-->'));
-          if (arrowIdx < 0) continue;
-          const [t1, t2] = lines[arrowIdx].split('-->').map(s => parseTimestampToSec(s.trim().split(' ')[0]));
-          const content = lines.slice(arrowIdx + 1).join(' ').replace(/<[^>]+>/g, '').trim();
+        for (const p of parts) {
+          const lns = p.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+          const ai = lns.findIndex(l => l.includes('-->'));
+          if (ai < 0) continue;
+          const [t1, t2] = lns[ai].split('-->').map(s => parseTimestampToSec(s.trim().split(' ')[0]));
+          const content = lns.slice(ai + 1).join(' ').replace(/<[^>]+>/g, '').trim();
           if (!isNaN(t1) && content) {
             segs.push({ id: segs.length + 1, start: t1, end: isNaN(t2) ? t1 + 4 : t2, text: content, vi: '', speaker: '' });
           }
         }
-        if (segs.length) return { format: 'SRT / WebVTT', segs };
+        if (segs.length) return { format: 'SRT / VTT', segs };
       }
 
-      // 3) Try YouTube Raw Copy-Paste (alternating timestamp/text OR inline [00:15] text)
+      // 3) YouTube Transcript
       const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
       const segs = [];
       const tsOnlyRx = /^\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?$/;
       const inlineRx = /^\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?\s+(.+)$/;
-
       let pendingTs = null;
+
       for (const ln of lines) {
-        const mOnly = ln.match(tsOnlyRx);
-        if (mOnly) {
-          pendingTs = parseTimestampToSec(mOnly[1]);
-          continue;
-        }
-        const mInline = ln.match(inlineRx);
-        if (mInline) {
-          segs.push({ id: segs.length + 1, start: parseTimestampToSec(mInline[1]), end: NaN, text: mInline[2].trim(), vi: '', speaker: '' });
+        const m1 = ln.match(tsOnlyRx);
+        if (m1) { pendingTs = parseTimestampToSec(m1[1]); continue; }
+        const m2 = ln.match(inlineRx);
+        if (m2) {
+          segs.push({ id: segs.length + 1, start: parseTimestampToSec(m2[1]), end: NaN, text: m2[2].trim(), vi: '', speaker: '' });
           pendingTs = null;
           continue;
         }
         if (pendingTs !== null && !isNaN(pendingTs)) {
           segs.push({ id: segs.length + 1, start: pendingTs, end: NaN, text: ln, vi: '', speaker: '' });
           pendingTs = null;
-        } else if (segs.length > 0) {
+        } else if (segs.length) {
           segs[segs.length - 1].text += ' ' + ln;
         }
       }
 
-      // Auto-estimate end times
       for (let i = 0; i < segs.length; i++) {
         if (isNaN(segs[i].end)) {
-          const nextStart = i + 1 < segs.length ? segs[i + 1].start : (APP.audioDuration || segs[i].start + 5);
-          segs[i].end = Math.max(segs[i].start + 0.8, Math.min(nextStart, segs[i].start + 12));
+          const nextS = i + 1 < segs.length ? segs[i + 1].start : (APP.audioDuration || segs[i].start + 5);
+          segs[i].end = Math.max(segs[i].start + 0.8, Math.min(nextS, segs[i].start + 12));
         }
       }
-
       return { format: segs.length ? 'YouTube Transcript' : 'invalid', segs };
     }
 
+    function buildCueClusters(segs) {
+      const clusters = [];
+      if (!segs.length) return clusters;
+
+      let cur = null;
+      for (const s of segs) {
+        const wCount = s.text.split(/\s+/).filter(Boolean).length;
+        const shouldSplit = cur && (
+          (s.start - cur.start >= 16) ||
+          (cur.words + wCount >= 36) ||
+          (s.start - cur.end >= 6) // Big silence / ASR gap -> always start new cluster!
+        );
+        if (shouldSplit) {
+          clusters.push(cur);
+          cur = null;
+        }
+        if (!cur) {
+          cur = { idx: clusters.length, code: `C${clusters.length}`, start: s.start, end: s.end, text: s.text, words: wCount, segIds: [s.id] };
+        } else {
+          cur.end = Math.max(cur.end, s.end);
+          cur.text += ' ' + s.text;
+          cur.words += wCount;
+          cur.segIds.push(s.id);
+        }
+      }
+      if (cur) clusters.push(cur);
+      return clusters;
+    }
+
     // =========================================================================
-    // 5. LAYER 2 & 3: MONOTONIC FUZZY ANCHOR ALIGNMENT + GAP BRIDGING
+    // 5. AI SEMANTIC BLOCK-MAP PROMPT GENERATOR & TOKEN DASHBOARD
     // =========================================================================
-    function computeIdfWeights(blocks) {
-      const df = new Map();
-      const N = Math.max(1, blocks.length);
-      for (const b of blocks) {
-        const uniq = new Set(b.tokens);
-        for (const w of uniq) df.set(w, (df.get(w) || 0) + 1);
+    function compressBlockText(block, level) {
+      const words = block.text.split(/\s+/).filter(Boolean);
+      if (level === 'detail') return words.join(' ');
+      if (level === 'ultra') {
+        if (words.length <= 10) return words.join(' ');
+        return words.slice(0, 5).join(' ') + ' ... ' + words.slice(-4).join(' ');
       }
-      const idf = new Map();
-      for (const [w, count] of df.entries()) {
-        idf.set(w, Math.log((N + 1) / (count + 0.5)) + 0.5);
-      }
-      return idf;
+      // 'semantic' default
+      if (words.length <= 18) return words.join(' ');
+      return words.slice(0, 8).join(' ') + ' ... ' + words.slice(-6).join(' ');
     }
 
-    function scoreSegmentToBlock(segNorm, segTokens, segTrigrams, block, idf) {
-      if (!segTokens.length || !block.tokens.length) return 0;
+    function buildAISemanticPrompt(blocksSubset = null, cuesSubset = null) {
+      const blocks = blocksSubset || APP.pdfBlocks;
+      const cues = cuesSubset || APP.cueClusters;
+      const level = document.getElementById('compression-level').value;
 
-      // 1) IDF-weighted token overlap
-      const bSet = new Set(block.tokens);
-      let hitWeight = 0, totalWeight = 0;
-      for (const w of new Set(segTokens)) {
-        const wt = idf.get(w) || 1.2;
-        totalWeight += wt;
-        if (bSet.has(w)) hitWeight += wt;
-      }
-      const tokenScore = totalWeight > 0 ? hitWeight / totalWeight : 0;
+      const pdfLines = blocks.map(b => {
+        const hint = b.isNoiseHint ? ' [?nhiễu]' : '';
+        return `${b.code}|p${b.page}|${b.wordCount}w${hint}|${compressBlockText(b, level)}`;
+      }).join('\n');
 
-      // 2) Character 3-gram Jaccard (ASR typo tolerant)
-      let inter = 0;
-      for (const g of segTrigrams) {
-        if (block.trigrams.has(g)) inter++;
-      }
-      const union = segTrigrams.size + block.trigrams.size - inter;
-      const trigramScore = union > 0 ? inter / union : 0;
+      const cueLines = cues.map(c => `${c.code}|${formatTime(c.start)}|${c.text}`).join('\n');
 
-      return tokenScore * 0.62 + trigramScore * 0.38;
+      return `Bạn là chuyên gia đồng bộ Sách PDF với Bản chép lời YouTube ASR (có thể nghe nhầm hoặc bỏ sót cả đoạn văn).
+NHIỆM VỤ: Ánh xạ các Khối PDF (B0, B1...) với Cụm Audio (C0, C1...).
+QUY TẮC BẮT BUỘC:
+1. KHÔNG viết lại văn bản hay JSON dài. CHỈ xuất đúng 2 mục: SKIP: và MAP:
+2. Phân biệt rõ:
+   - SKIP: Khối trên PDF mà audio KHÔNG BAO GIỜ đọc (bìa sách, nhà xuất bản, mục lục, số trang, chú thích chân trang).
+   - GAP: Khối trên PDF mà audio CÓ đọc nhưng bản chép lời YouTube bị sót hoặc nghe nhầm quá nặng -> ghi dạng: B4-B5=GAP(C2..C3)|lý do ngắn gọn.
+   - Mốc khớp trực tiếp: ghi dạng B1=C0 (theo thứ tự tăng dần).
+
+ĐỊNH DẠNG ĐẦU RA BẮT BUỘC:
+SKIP: B0, B5
+MAP:
+B1=C0
+B2=C1
+B3-B4=GAP(C1..C2)|YouTube ASR sót đoạn miêu tả...
+B6=C2
+
+=== KHỐI PDF (B) ===
+${pdfLines}
+
+=== CỤM AUDIO YOUTUBE (C) ===
+${cueLines}`;
     }
 
-    function runAnchorAndBridgeAlignment() {
+    function refreshPromptAndStats() {
       const blocks = APP.pdfBlocks;
-      const segs = APP.transcriptSegs;
-      if (!blocks.length) return;
+      const cues = APP.cueClusters;
+      const rawText = blocks.map(b => b.text).join('\n') + '\n' + APP.transcriptSegs.map(s => JSON.stringify(s)).join('\n');
+      const prompt = (blocks.length && cues.length) ? buildAISemanticPrompt() : '';
 
-      const threshold = parseFloat(document.getElementById('anchor-threshold').value) || 0.28;
-      const idf = computeIdfWeights(blocks);
-      const totalDur = APP.audioDuration > 0
-        ? APP.audioDuration
-        : (segs.length ? Math.max(segs[segs.length - 1].end + 2, 10) : blocks.length * 4);
+      const rawTok = estimateTokens(rawText);
+      const compTok = estimateTokens(prompt);
+      const savings = rawTok > 0 ? Math.max(0, Math.round((1 - compTok / rawTok) * 100)) : 0;
+      const outTok = Math.min(1500, Math.max(120, blocks.length * 10));
 
-      // Reset blocks
-      for (const b of blocks) {
-        b.status = 'gap_bridged';
-        b.matchedSegId = null;
-        b.score = 0;
-      }
+      document.getElementById('stat-blocks').textContent = blocks.length;
+      document.getElementById('stat-noise-hint').textContent = `${blocks.filter(b => b.isNoiseHint).length} nghi nhiễu`;
+      document.getElementById('stat-cues').textContent = cues.length;
+      document.getElementById('stat-raw-tok').textContent = rawTok.toLocaleString();
+      document.getElementById('stat-comp-tok').textContent = compTok.toLocaleString();
+      document.getElementById('stat-savings').textContent = `${savings}%`;
+      document.getElementById('stat-out-tok').textContent = `~${outTok}`;
 
-      // Step 2A: Monotonic sliding-window fuzzy matching
-      const rawCandidates = [];
-      let lastBlockIdx = 0;
-
-      for (let k = 0; k < segs.length; k++) {
-        const seg = segs[k];
-        const sNorm = normalizeText(seg.text);
-        const sToks = sNorm.split(' ').filter(Boolean);
-        if (sToks.length < 2) continue;
-        const sTri = makeCharTrigrams(sNorm);
-
-        const expectedIdx = Math.floor((seg.start / totalDur) * blocks.length);
-        const center = Math.round(lastBlockIdx * 0.65 + expectedIdx * 0.35);
-        const winStart = Math.max(0, Math.min(lastBlockIdx, center) - 3);
-        const winEnd = Math.min(blocks.length - 1, Math.max(lastBlockIdx + 12, center + 10));
-
-        let bestIdx = -1, bestScore = 0;
-        for (let bi = winStart; bi <= winEnd; bi++) {
-          const sc = scoreSegmentToBlock(sNorm, sToks, sTri, blocks[bi], idf);
-          if (sc > bestScore) { bestScore = sc; bestIdx = bi; }
-        }
-
-        if (bestIdx >= 0 && bestScore >= threshold) {
-          rawCandidates.push({ time: seg.start, blockIdx: bestIdx, segIdx: k, score: bestScore });
-          lastBlockIdx = bestIdx;
-        }
-      }
-
-      // Step 2B: Monotonic Trajectory Filter (Longest Increasing Subsequence by blockIdx)
-      const filtered = [];
-      if (rawCandidates.length) {
-        const n = rawCandidates.length;
-        const dp = new Array(n).fill(1);
-        const prev = new Array(n).fill(-1);
-        let bestEnd = 0;
-        for (let i = 0; i < n; i++) {
-          for (let j = 0; j < i; j++) {
-            if (rawCandidates[j].blockIdx <= rawCandidates[i].blockIdx && rawCandidates[j].time <= rawCandidates[i].time) {
-              if (dp[j] + 1 > dp[i]) { dp[i] = dp[j] + 1; prev[i] = j; }
-            }
-          }
-          if (dp[i] > dp[bestEnd]) bestEnd = i;
-        }
-        let cur = bestEnd;
-        while (cur !== -1) { filtered.push(rawCandidates[cur]); cur = prev[cur]; }
-        filtered.reverse();
-      }
-
-      // Merge Manual / AI Sparse Anchors (highest priority)
-      const combined = [...filtered];
-      for (const ma of APP.manualAnchors) {
-        combined.push({ time: ma.time, blockIdx: ma.blockIdx, segIdx: -1, score: 1.0, manual: true });
-      }
-      combined.sort((a, b) => a.time - b.time || a.blockIdx - b.blockIdx);
-
-      // Deduplicate same blockIdx keeping highest score/manual
-      const hardAnchors = [];
-      for (const a of combined) {
-        const last = hardAnchors[hardAnchors.length - 1];
-        if (last && (a.blockIdx < last.blockIdx || Math.abs(a.time - last.time) < 0.2)) {
-          if (a.manual && !last.manual) hardAnchors[hardAnchors.length - 1] = a;
-          continue;
-        }
-        hardAnchors.push({ ...a, charPos: blocks[a.blockIdx].charStart });
-      }
-
-      APP.hardAnchors = hardAnchors;
-      buildContinuousTrajectory(totalDur);
+      document.getElementById('prompt-preview-box').textContent = prompt || 'Hãy nạp PDF và bản chép lời ở Bước 1 để tạo lệnh...';
     }
 
-    function buildContinuousTrajectory(totalDur) {
-      const blocks = APP.pdfBlocks;
-      const segs = APP.transcriptSegs;
-      if (!blocks.length) return;
-
-      // Build piecewise-linear control points: virtual start -> hard anchors -> virtual end
-      const pts = [{ time: 0, charPos: 0 }];
-      for (const a of APP.hardAnchors) {
-        if (a.time > 0.1 && a.charPos > 0) {
-          pts.push({ time: a.time, charPos: a.charPos });
-        }
+    function copyCompressedPrompt() {
+      if (!APP.pdfBlocks.length || !APP.cueClusters.length) {
+        showToast('Cần nạp PDF và Bản chép lời ở Bước 1 trước.', 'warn');
+        return;
       }
-      if (pts[pts.length - 1].charPos < APP.totalChars) {
-        pts.push({ time: Math.max(totalDur, pts[pts.length - 1].time + 2), charPos: APP.totalChars });
-      }
+      copyTextToClipboard(buildAISemanticPrompt());
+      showToast('Đã copy Lệnh Siêu Nén! Hãy dán vào ChatGPT/Gemini/Claude.', 'success');
+    }
 
-      // Map charPos -> interpolated time
-      const charToTime = (cPos) => {
-        for (let i = 0; i < pts.length - 1; i++) {
-          const A = pts[i], B = pts[i + 1];
-          if (cPos >= A.charPos && cPos <= B.charPos) {
-            const span = Math.max(1, B.charPos - A.charPos);
-            const ratio = (cPos - A.charPos) / span;
-            return A.time + ratio * (B.time - A.time);
-          }
+    function downloadCompressedPrompt() {
+      if (!APP.pdfBlocks.length || !APP.cueClusters.length) {
+        showToast('Chưa đủ dữ liệu để tải lệnh.', 'warn');
+        return;
+      }
+      downloadTextFile('ai-semantic-block-map-prompt.txt', buildAISemanticPrompt());
+      showToast('Đã tải file lệnh (.txt).', 'success');
+    }
+
+    // =========================================================================
+    // 6. GEMINI API 1-CLICK AUTO ALIGNMENT (WITH EXPONENTIAL BACKOFF & BATCHING)
+    // =========================================================================
+    function saveUserApiKey(val) {
+      try { localStorage.setItem('smart_pdf_gemini_key', val.trim()); } catch (_) {}
+    }
+
+    async function callGeminiAPI(promptText) {
+      const userKey = (document.getElementById('gemini-api-key').value || '').trim();
+      const apiKey = userKey || ''; // Empty string allows Canvas runtime injection
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+      const payload = {
+        contents: [{ parts: [{ text: promptText }] }],
+        systemInstruction: {
+          parts: [{ text: 'Bạn là động cơ ánh xạ ngữ nghĩa PDF-Audio. Chỉ trả về đúng định dạng SKIP: và MAP:, không thêm lời chào hay giải thích thừa.' }]
         }
-        return pts[pts.length - 1].time;
       };
 
-      // Assign continuous [estStart, estEnd] to EVERY PDF block
-      const anchoredSet = new Map();
-      for (const a of APP.hardAnchors) anchoredSet.set(a.blockIdx, a);
-
-      for (let i = 0; i < blocks.length; i++) {
-        const b = blocks[i];
-        b.estStart = charToTime(b.charStart);
-        b.estEnd = Math.max(b.estStart + 0.4, charToTime(b.charEnd));
-
-        if (anchoredSet.has(i)) {
-          const a = anchoredSet.get(i);
-          b.status = 'anchored';
-          b.score = Math.round(a.score * 100);
-          b.matchedSegId = a.segIdx >= 0 ? segs[a.segIdx].id : null;
-        } else {
-          // Check if any transcript segment overlaps this block's estimated time window
-          const overlappingSeg = segs.find(s => s.start < b.estEnd && s.end > b.estStart);
-          if (overlappingSeg) {
-            b.status = 'estimated';
-            b.matchedSegId = overlappingSeg.id;
+      const delays = [1000, 2000, 4000, 8000];
+      for (let attempt = 0; attempt <= delays.length; attempt++) {
+        try {
+          const resp = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (!resp.ok) {
+            if (resp.status === 429 || resp.status >= 500) throw new Error(`HTTP ${resp.status}`);
+            const errJson = await resp.json().catch(() => ({}));
+            throw new Error(errJson?.error?.message || `HTTP ${resp.status}`);
+          }
+          const data = await resp.json();
+          const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!text) throw new Error('Gemini không trả về nội dung.');
+          return text.trim();
+        } catch (err) {
+          if (attempt < delays.length) {
+            await new Promise(r => setTimeout(r, delays[attempt]));
           } else {
-            // No transcript segment covers this time -> YouTube ASR skipped this passage!
-            b.status = 'gap_bridged';
-            b.matchedSegId = null;
+            throw err;
+          }
+        }
+      }
+    }
+
+    async function runGeminiAutoAlignment(subsetBlocks = null, subsetCues = null) {
+      if (!APP.pdfBlocks.length || !APP.cueClusters.length) {
+        showToast('Vui lòng nạp PDF và Bản chép lời (hoặc bấm nút Demo) trước.', 'warn');
+        return;
+      }
+
+      const btn = document.getElementById('btn-run-gemini');
+      const progBox = document.getElementById('gemini-progress-box');
+      const progTxt = document.getElementById('gemini-progress-text');
+      btn.disabled = true;
+      btn.classList.add('opacity-60');
+      progBox.classList.remove('hidden');
+
+      try {
+        const blocks = subsetBlocks || APP.pdfBlocks;
+        const cues = subsetCues || APP.cueClusters;
+        const pages = [...new Set(blocks.map(b => b.page))];
+        let combinedOutput = '';
+
+        if (pages.length > 80) {
+          // Automatic silent batching for huge books (>80 pages)
+          const batchSize = 60;
+          const totalBatches = Math.ceil(pages.length / batchSize);
+          for (let i = 0; i < totalBatches; i++) {
+            progTxt.textContent = `Đang xử lý lô ${i + 1}/${totalBatches} với Gemini...`;
+            const pSet = new Set(pages.slice(i * batchSize, (i + 1) * batchSize));
+            const bChunk = blocks.filter(b => pSet.has(b.page));
+            const cStart = Math.floor((i / totalBatches) * cues.length);
+            const cEnd = Math.min(cues.length, Math.ceil(((i + 1) / totalBatches) * cues.length) + 4);
+            const out = await callGeminiAPI(buildAISemanticPrompt(bChunk, cues.slice(cStart, cEnd)));
+            combinedOutput += '\n' + out;
+          }
+        } else {
+          progTxt.textContent = 'Đang gửi Bản đồ ngữ nghĩa tới Gemini...';
+          combinedOutput = await callGeminiAPI(buildAISemanticPrompt(blocks, cues));
+        }
+
+        if (subsetBlocks) {
+          // Merge partial re-check into existing map
+          document.getElementById('ai-map-input').value += '\n' + combinedOutput.trim();
+        } else {
+          document.getElementById('ai-map-input').value = combinedOutput.trim();
+        }
+
+        decodeAIMapAndBuildTrajectory();
+        showToast('Gemini đã nhận diện & giải mã Bản đồ ngữ nghĩa thành công!', 'success');
+      } catch (err) {
+        showToast(`Lỗi Gemini API: ${err.message}. Bạn có thể dùng Cách 2 (Copy/Paste) hoặc nhập API Key cá nhân.`, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.classList.remove('opacity-60');
+        progBox.classList.add('hidden');
+      }
+    }
+
+    async function recheckAroundBlockWithAI(blockIdx) {
+      const b = APP.pdfBlocks[blockIdx];
+      if (!b) return;
+      const minP = Math.max(1, b.page - 5);
+      const maxP = Math.min(APP.totalPages, b.page + 5);
+      const subBlocks = APP.pdfBlocks.filter(x => x.page >= minP && x.page <= maxP);
+      showToast(`Đang rà soát lại vùng ±5 trang quanh ${b.code} (Tr.${minP}–${maxP}) bằng Gemini...`, 'info');
+      await runGeminiAutoAlignment(subBlocks, APP.cueClusters);
+    }
+
+    // =========================================================================
+    // 7. AI MAP DECODER & CONTINUOUS WORD-WEIGHTED INTERPOLATION ENGINE
+    // =========================================================================
+    function expandBlockRange(token) {
+      const mRange = token.match(/^B(\d+)\s*[-–]\s*B?(\d+)$/i);
+      if (mRange) {
+        const a = parseInt(mRange[1], 10), b = parseInt(mRange[2], 10);
+        const res = [];
+        for (let i = Math.min(a, b); i <= Math.max(a, b); i++) res.push(i);
+        return res;
+      }
+      const mSingle = token.match(/^B(\d+)$/i);
+      return mSingle ? [parseInt(mSingle[1], 10)] : [];
+    }
+
+    function decodeAIMapAndBuildTrajectory() {
+      const raw = document.getElementById('ai-map-input').value.trim();
+      if (!APP.pdfBlocks.length) {
+        showToast('Chưa có khối PDF. Hãy nạp PDF ở Bước 1 trước.', 'warn');
+        return;
+      }
+      if (!raw) {
+        showToast('Ô kết quả AI đang trống.', 'warn');
+        return;
+      }
+
+      // Strip markdown fences
+      const clean = raw.replace(/```[a-z]*\n?/gi, '').replace(/```/g, '').trim();
+
+      const skippedSet = new Set();
+      const rawAnchors = [];
+      const gapNotes = {};
+
+      // Parse SKIP: and MAP: lines
+      const lines = clean.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      for (const ln of lines) {
+        if (/^SKIP\s*:/i.test(ln)) {
+          const rest = ln.replace(/^SKIP\s*:/i, '').trim();
+          for (const part of rest.split(/[,;\s]+/)) {
+            for (const idx of expandBlockRange(part)) skippedSet.add(idx);
+          }
+          continue;
+        }
+        // Match GAP: B4-B5=GAP(C2..C3)|note
+        const mGap = ln.match(/^(B\d+(?:\s*[-–]\s*B?\d+)?)\s*=\s*GAP(?:\([^)]*\))?(?:\s*\|\s*(.*))?$/i);
+        if (mGap) {
+          const idxs = expandBlockRange(mGap[1]);
+          const note = (mGap[2] || 'YouTube ASR bị sót đoạn này').trim();
+          for (const idx of idxs) gapNotes[idx] = note;
+          continue;
+        }
+        // Match Anchor: B1=C0 or B1=0:15
+        const mMap = ln.match(/^(B\d+(?:\s*[-–]\s*B?\d+)?)\s*=\s*(C(\d+)|(\d{1,2}:\d{2}(?::\d{2})?))/i);
+        if (mMap) {
+          const idxs = expandBlockRange(mMap[1]);
+          let time = NaN, cueIdx = -1;
+          if (mMap[3] !== undefined) {
+            cueIdx = parseInt(mMap[3], 10);
+            if (APP.cueClusters[cueIdx]) time = APP.cueClusters[cueIdx].start;
+          } else if (mMap[4]) {
+            time = parseTimestampToSec(mMap[4]);
+          }
+          if (!isNaN(time) && idxs.length) {
+            rawAnchors.push({ blockIdx: idxs[0], time, cueIdx, source: 'ai' });
           }
         }
       }
 
-      updateDiagnosticDashboard(totalDur);
+      // Enforce monotonic time order (drop backward jumps)
+      rawAnchors.sort((a, b) => a.blockIdx - b.blockIdx);
+      const monotonicAnchors = [];
+      for (const a of rawAnchors) {
+        if (skippedSet.has(a.blockIdx)) continue;
+        const last = monotonicAnchors[monotonicAnchors.length - 1];
+        if (last && a.time < last.time - 0.5) continue; // drop backward anomaly
+        monotonicAnchors.push(a);
+      }
+
+      // Reset block statuses
+      for (const b of APP.pdfBlocks) {
+        b.status = skippedSet.has(b.idx) ? 'skipped' : (gapNotes[b.idx] ? 'ai_gap_bridged' : 'ai_interpolated');
+        b.aiNote = gapNotes[b.idx] || '';
+        b.cueIdx = -1;
+        b.start = 0;
+        b.end = 0;
+      }
+
+      APP.aiAnchors = monotonicAnchors;
+      APP.aiGapNotes = gapNotes;
+      interpolateAllActiveBlocks();
+      renderAuditTable();
+      showToast(`Đã giải mã thành công: ${monotonicAnchors.length} mốc AI · ${Object.keys(gapNotes).length} vùng bù ASR · ${skippedSet.size} khối SKIP.`, 'success');
     }
 
-    // Binary search on continuous trajectory: O(log N)
-    function findBlockAtTime(t) {
-      const blocks = APP.pdfBlocks;
-      if (!blocks.length) return -1;
-      let lo = 0, hi = blocks.length - 1;
-      while (lo <= hi) {
-        const mid = (lo + hi) >> 1;
-        if (t < blocks[mid].estStart) hi = mid - 1;
-        else if (t > blocks[mid].estEnd) lo = mid + 1;
-        else return mid;
+    function interpolateAllActiveBlocks() {
+      const activeBlocks = APP.pdfBlocks.filter(b => b.status !== 'skipped');
+      if (!activeBlocks.length) return;
+
+      const totalDur = APP.audioDuration > 0
+        ? APP.audioDuration
+        : (APP.cueClusters.length ? Math.max(APP.cueClusters[APP.cueClusters.length - 1].end + 2, 10) : activeBlocks.length * 4);
+
+      // Build cumulative word offset across active blocks
+      let cumW = 0;
+      const wordPos = new Map();
+      for (const b of activeBlocks) {
+        wordPos.set(b.idx, { startW: cumW, endW: cumW + b.wordCount });
+        cumW += b.wordCount;
       }
-      return Math.max(0, Math.min(blocks.length - 1, lo));
+      const totalWords = Math.max(1, cumW);
+
+      // Control points: virtual start -> AI/Live anchors -> virtual end
+      const pts = [{ w: 0, t: 0 }];
+      const anchorMap = new Map();
+      for (const a of APP.aiAnchors) {
+        if (!wordPos.has(a.blockIdx)) continue;
+        const wp = wordPos.get(a.blockIdx);
+        anchorMap.set(a.blockIdx, a);
+        if (wp.startW > 0 && a.time > 0) pts.push({ w: wp.startW, t: a.time });
+      }
+      pts.sort((a, b) => a.w - b.w);
+      if (pts[pts.length - 1].w < totalWords) {
+        pts.push({ w: totalWords, t: Math.max(totalDur, pts[pts.length - 1].t + 2) });
+      }
+
+      const wToTime = (w) => {
+        for (let i = 0; i < pts.length - 1; i++) {
+          const A = pts[i], B = pts[i + 1];
+          if (w >= A.w && w <= B.w) {
+            const ratio = (w - A.w) / Math.max(1, B.w - A.w);
+            return A.t + ratio * (B.t - A.t);
+          }
+        }
+        return pts[pts.length - 1].t;
+      };
+
+      for (const b of activeBlocks) {
+        const wp = wordPos.get(b.idx);
+        b.start = wToTime(wp.startW);
+        b.end = Math.max(b.start + 0.4, wToTime(wp.endW));
+        if (anchorMap.has(b.idx)) {
+          b.status = 'ai_anchored';
+          b.cueIdx = anchorMap.get(b.idx).cueIdx;
+        } else if (APP.aiGapNotes[b.idx]) {
+          b.status = 'ai_gap_bridged';
+          b.aiNote = APP.aiGapNotes[b.idx];
+        } else {
+          // If no transcript segment overlaps this block -> mark as gap bridged
+          const hasSeg = APP.transcriptSegs.some(s => s.start < b.end && s.end > b.start);
+          b.status = hasSeg ? 'ai_interpolated' : 'ai_gap_bridged';
+          if (!hasSeg && !b.aiNote) b.aiNote = 'Vùng ước lượng nội suy qua khoảng trống ASR';
+        }
+      }
+
+      // Coverage badge
+      const cov = document.getElementById('coverage-badge');
+      cov.textContent = `✓ Phủ ${activeBlocks.length}/${APP.pdfBlocks.length} khối đọc (${APP.pdfBlocks.length - activeBlocks.length} SKIP)`;
+      cov.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700';
+    }
+
+    // Local fallback (no AI)
+    function runLocalFallbackAlignment() {
+      if (!APP.pdfBlocks.length || !APP.cueClusters.length) {
+        showToast('Cần nạp PDF và Bản chép lời trước.', 'warn');
+        return;
+      }
+      const anchors = [];
+      let lastB = 0;
+      for (const c of APP.cueClusters) {
+        const cToks = new Set(normalizeText(c.text).split(' ').filter(w => w.length > 2));
+        let bestIdx = -1, bestSc = 0;
+        for (let i = lastB; i < Math.min(APP.pdfBlocks.length, lastB + 10); i++) {
+          if (APP.pdfBlocks[i].isNoiseHint) continue;
+          const bToks = normalizeText(APP.pdfBlocks[i].text).split(' ').filter(w => w.length > 2);
+          let hit = 0;
+          for (const w of bToks) if (cToks.has(w)) hit++;
+          const sc = bToks.length ? hit / bToks.length : 0;
+          if (sc > bestSc) { bestSc = sc; bestIdx = i; }
+        }
+        if (bestIdx >= 0 && bestSc >= 0.22) {
+          anchors.push({ blockIdx: bestIdx, time: c.start, cueIdx: c.idx, source: 'ai' });
+          lastB = bestIdx;
+        }
+      }
+      for (const b of APP.pdfBlocks) {
+        b.status = b.isNoiseHint ? 'skipped' : 'ai_interpolated';
+        b.aiNote = '';
+      }
+      APP.aiAnchors = anchors;
+      APP.aiGapNotes = {};
+      interpolateAllActiveBlocks();
+      renderAuditTable();
+      showToast(`Đã khớp sơ bộ không cần AI (${anchors.length} mốc). Khuyên dùng AI để chuẩn hơn!`, 'info');
     }
 
     // =========================================================================
-    // 6. STUDIO UI UPDATES & DIAGNOSTIC DASHBOARD
+    // 8. VISUAL AUDIT TABLE
     // =========================================================================
-    async function runFullAlignmentPipeline() {
-      if (!APP.pdfDoc) {
-        showToast('Vui lòng nạp file PDF (hoặc bấm nút Demo) trước.', 'warn');
-        return;
-      }
-      await buildPdfBlockStream();
-      runAnchorAndBridgeAlignment();
-      showToast(`Hoàn tất! Đã tạo ${APP.pdfBlocks.length} vùng đọc · Khóa ${APP.hardAnchors.length} điểm neo.`, 'success');
+    function setAuditFilter(f) {
+      APP.auditFilter = f;
+      renderAuditTable();
     }
 
-    function updateDiagnosticDashboard(totalDur) {
+    function renderAuditTable() {
       const blocks = APP.pdfBlocks;
-      const anchored = blocks.filter(b => b.status === 'anchored').length;
-      const estimated = blocks.filter(b => b.status === 'estimated').length;
-      const bridged = blocks.filter(b => b.status === 'gap_bridged').length;
-      const cps = totalDur > 0 ? (APP.totalChars / totalDur).toFixed(1) : '—';
+      const cntAnc = blocks.filter(b => b.status === 'ai_anchored').length;
+      const cntGap = blocks.filter(b => b.status === 'ai_gap_bridged').length;
+      const cntSkip = blocks.filter(b => b.status === 'skipped').length;
 
-      document.getElementById('diag-total-blocks').textContent = blocks.length;
-      document.getElementById('diag-speed-info').textContent = `Tốc độ TB: ${cps} ký tự/giây`;
-      document.getElementById('diag-anchored').textContent = anchored;
-      document.getElementById('diag-estimated').textContent = estimated;
-      document.getElementById('diag-bridged').textContent = bridged;
-      document.getElementById('gaps-table-count').textContent = blocks.length;
+      document.getElementById('cnt-all').textContent = blocks.length;
+      document.getElementById('cnt-anchored').textContent = cntAnc;
+      document.getElementById('cnt-gap').textContent = cntGap;
+      document.getElementById('cnt-skipped').textContent = cntSkip;
 
-      // Render Trajectory Timeline Bar
-      const bar = document.getElementById('trajectory-bar');
-      if (!blocks.length) {
-        bar.innerHTML = `<div class="w-full flex items-center justify-center text-xs text-slate-400">Chưa có dữ liệu...</div>`;
-      } else {
-        bar.innerHTML = blocks.map((b, idx) => {
-          const flex = Math.max(1, b.charLen);
-          const cls = b.status === 'anchored'
-            ? 'bg-amber-400 hover:bg-amber-500'
-            : b.status === 'estimated'
-              ? 'bg-indigo-400 hover:bg-indigo-500'
-              : 'bg-sky-400 hover:bg-sky-500 border border-dashed border-sky-700';
-          return `<div onclick="previewJumpFromStudio(${idx})" style="flex:${flex}" title="Vùng #${b.id} (Tr.${b.page}) · ${formatTime(b.estStart)}–${formatTime(b.estEnd)} · ${b.status}" class="rounded-sm cursor-pointer transition ${cls}"></div>`;
-        }).join('');
-      }
+      const list = blocks.filter(b => {
+        if (APP.auditFilter === 'anchored') return b.status === 'ai_anchored';
+        if (APP.auditFilter === 'gap') return b.status === 'ai_gap_bridged';
+        if (APP.auditFilter === 'skipped') return b.status === 'skipped';
+        return true;
+      });
 
-      // Render Table
-      const tbody = document.getElementById('blocks-diag-tbody');
-      if (!blocks.length) {
-        tbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-slate-400">Chưa có dữ liệu.</td></tr>`;
+      const tbody = document.getElementById('audit-tbody');
+      if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-slate-400">Không có khối nào trong bộ lọc này.</td></tr>`;
         return;
       }
-      tbody.innerHTML = blocks.map((b, idx) => {
-        const badge = b.status === 'anchored'
-          ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">● Điểm neo (${b.score}%)</span>`
-          : b.status === 'estimated'
-            ? `<span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 font-bold">◐ Ước lượng</span>`
-            : `<span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 font-bold">◌ Bù sót ASR</span>`;
+
+      tbody.innerHTML = list.map(b => {
+        const badge = b.status === 'ai_anchored'
+          ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">● Mốc AI</span>`
+          : b.status === 'ai_gap_bridged'
+            ? `<span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 font-bold">◌ Bù ASR sót</span>`
+            : b.status === 'skipped'
+              ? `<span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 font-bold">⊘ SKIP</span>`
+              : `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">◐ Nội suy</span>`;
+
+        const noteHtml = b.aiNote ? `<div class="text-[11px] text-indigo-700 font-semibold mt-0.5">💡 ${escapeHTML(b.aiNote)}</div>` : '';
         return `
-          <tr onclick="previewJumpFromStudio(${idx})" class="hover:bg-slate-50 cursor-pointer ${b.status === 'gap_bridged' ? 'bg-sky-50/40' : ''}">
-            <td class="py-2 px-3 font-mono font-bold text-slate-500">#${b.id}</td>
-            <td class="py-2 px-2 font-semibold text-slate-700">Tr. ${b.page}</td>
-            <td class="py-2 px-2 font-mono text-slate-600">${formatTime(b.estStart)}–${formatTime(b.estEnd)}</td>
+          <tr class="${b.status === 'skipped' ? 'bg-slate-50/70 opacity-65' : (b.status === 'ai_gap_bridged' ? 'bg-indigo-50/30' : '')}">
+            <td class="py-2 px-2.5 font-mono font-bold text-slate-600">${b.code}</td>
+            <td class="py-2 px-2 text-slate-600 font-semibold">${b.page}</td>
+            <td class="py-2 px-2">
+              ${b.status === 'skipped' ? '<span class="text-slate-400">—</span>' : `<input type="number" step="0.5" value="${b.start.toFixed(1)}" onchange="manualEditBlockTime(${b.idx}, this.value)" class="w-16 px-1.5 py-0.5 rounded border border-slate-300 font-mono text-xs bg-white" />s`}
+            </td>
             <td class="py-2 px-2">${badge}</td>
-            <td class="py-2 px-3 text-slate-700">${escapeHTML(b.text.slice(0, 140))}${b.text.length > 140 ? '…' : ''}</td>
+            <td class="py-2 px-2.5 text-slate-700">
+              <div>${escapeHTML(b.text.slice(0, 125))}${b.text.length > 125 ? '…' : ''}</div>
+              ${noteHtml}
+            </td>
+            <td class="py-2 px-2 text-right whitespace-nowrap space-x-1">
+              <button onclick="toggleBlockSkip(${b.idx})" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[11px] font-semibold text-slate-700">${b.status === 'skipped' ? 'Bỏ SKIP' : 'SKIP'}</button>
+              <button onclick="recheckAroundBlockWithAI(${b.idx})" title="Rà soát ±5 trang quanh khối này bằng Gemini" class="px-2 py-1 rounded bg-indigo-50 hover:bg-indigo-100 text-[11px] font-semibold text-indigo-700">🤖 ±5tr</button>
+            </td>
           </tr>
         `;
       }).join('');
     }
 
-    function previewJumpFromStudio(blockIdx) {
-      openReaderMode();
-      setTimeout(() => playBlockByIndex(blockIdx), 250);
+    function toggleBlockSkip(idx) {
+      const b = APP.pdfBlocks[idx];
+      if (!b) return;
+      b.status = b.status === 'skipped' ? 'ai_interpolated' : 'skipped';
+      interpolateAllActiveBlocks();
+      renderAuditTable();
+    }
+
+    function manualEditBlockTime(idx, val) {
+      const t = parseFloat(val);
+      if (isNaN(t) || t < 0) return;
+      APP.aiAnchors = APP.aiAnchors.filter(a => a.blockIdx !== idx);
+      APP.aiAnchors.push({ blockIdx: idx, time: t, cueIdx: -1, source: 'live' });
+      APP.aiAnchors.sort((a, b) => a.blockIdx - b.blockIdx);
+      interpolateAllActiveBlocks();
+      renderAuditTable();
     }
 
     // =========================================================================
-    // 7. LAYER 4: SPARSE-ANCHOR AI HELPER
-    // =========================================================================
-    function copySparseAnchorPrompt() {
-      if (!APP.pdfBlocks.length || !APP.transcriptSegs.length) {
-        showToast('Cần nạp PDF và bản chép lời trước.', 'warn');
-        return;
-      }
-      const stepB = Math.max(1, Math.floor(APP.pdfBlocks.length / 25));
-      const pdfSkeleton = APP.pdfBlocks
-        .filter((_, i) => i % stepB === 0)
-        .map(b => `P${b.page}: ${b.text.split(/\s+/).slice(0, 6).join(' ')}`)
-        .join('\n');
-
-      const stepT = Math.max(1, Math.floor(APP.transcriptSegs.length / 20));
-      const tsSkeleton = APP.transcriptSegs
-        .filter((_, i) => i % stepT === 0)
-        .map(s => `${formatTime(s.start)} | ${s.text.slice(0, 60)}`)
-        .join('\n');
-
-      const prompt = `Tìm 10-15 mốc neo thưa khớp giữa Timestamp và PDF bên dưới. CHỈ trả về danh sách dạng: MM:SS | page | 3_từ_đầu_trong_PDF (không giải thích).\n\n=== PDF ===\n${pdfSkeleton}\n\n=== TRANSCRIPT ===\n${tsSkeleton}`;
-      copyTextToClipboard(prompt);
-      showToast('Đã copy Lệnh Mốc Neo Thưa siêu gọn (tiết kiệm 95% token)!', 'success');
-    }
-
-    function applyManualSparseAnchors() {
-      const raw = document.getElementById('sparse-anchors-input').value.trim();
-      if (!raw || !APP.pdfBlocks.length) {
-        showToast('Chưa có mốc neo hoặc chưa nạp PDF.', 'warn');
-        return;
-      }
-      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(l => l.includes('|'));
-      let added = 0;
-      for (const ln of lines) {
-        const [tsStr, pageStr, wordsStr] = ln.split('|').map(s => s.trim());
-        const t = parseTimestampToSec(tsStr);
-        const p = parseInt(pageStr, 10);
-        const qNorm = normalizeText(wordsStr || '');
-        if (isNaN(t) || !qNorm) continue;
-
-        const candidates = APP.pdfBlocks
-          .map((b, idx) => ({ b, idx }))
-          .filter(x => isNaN(p) || x.b.page === p);
-        const found = candidates.find(x => x.b.normText.includes(qNorm));
-        if (found) {
-          APP.manualAnchors.push({ time: t, blockIdx: found.idx, source: 'ai' });
-          added++;
-        }
-      }
-      if (added > 0) {
-        runAnchorAndBridgeAlignment();
-        showToast(`Đã áp dụng ${added} mốc neo thưa & tính lại quỹ đạo!`, 'success');
-      } else {
-        showToast('Không khớp được mốc neo nào với văn bản PDF.', 'warn');
-      }
-    }
-
-    // =========================================================================
-    // 8. STEP 1 FILE LOADERS
+    // 9. STEP 1 FILE HANDLERS
     // =========================================================================
     function initStep1Listeners() {
       const pdfDrop = document.getElementById('pdf-dropzone');
@@ -1283,16 +1509,18 @@ Hoặc dán phụ đề SRT/VTT hoặc mảng JSON..." class="w-full flex-1 p-3 
       document.getElementById('pdf-page-from').value = 1;
       document.getElementById('pdf-page-to').value = Math.min(APP.totalPages, 80);
 
+      await buildPdfBlockStream();
+      refreshPromptAndStats();
       checkLargeFileWarning();
       updateStep1Badge();
-      showToast(`Đã tải PDF "${name}" (${APP.totalPages} trang)`, 'success');
+      showToast(`Đã tải PDF "${name}" (${APP.totalPages} trang · ${APP.pdfBlocks.length} khối đọc)`, 'success');
     }
 
-    async function rebuildBlocksIfReady() {
-      if (APP.pdfDoc) {
-        await buildPdfBlockStream();
-        if (APP.transcriptSegs.length) runAnchorAndBridgeAlignment();
-      }
+    async function rebuildBlocksAndRefresh() {
+      if (!APP.pdfDoc) return;
+      await buildPdfBlockStream();
+      refreshPromptAndStats();
+      renderAuditTable();
     }
 
     function loadAudioFile(file) {
@@ -1318,25 +1546,27 @@ Hoặc dán phụ đề SRT/VTT hoặc mảng JSON..." class="w-full flex-1 p-3 
       const raw = document.getElementById('transcript-input').value;
       const res = parseTranscriptInput(raw);
       APP.transcriptSegs = res.segs;
-      const badge = document.getElementById('transcript-format-badge');
-      document.getElementById('transcript-count-label').textContent = `${res.segs.length} dòng`;
+      APP.cueClusters = buildCueClusters(res.segs);
 
+      const badge = document.getElementById('transcript-format-badge');
+      document.getElementById('transcript-count-label').textContent = `${res.segs.length} dòng → ${APP.cueClusters.length} cụm C`;
       if (res.segs.length) {
         badge.textContent = `✓ ${res.format}`;
         badge.className = 'px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-semibold';
       } else {
-        badge.textContent = raw.trim() ? 'Không nhận dạng được định dạng' : 'Chưa có dữ liệu';
+        badge.textContent = raw.trim() ? 'Không nhận dạng được' : 'Chưa có dữ liệu';
         badge.className = 'px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-medium';
       }
+      refreshPromptAndStats();
       updateStep1Badge();
     }
 
     function updateStep1Badge() {
       const b = document.getElementById('step1-status-badge');
-      if (APP.pdfDoc && APP.transcriptSegs.length && APP.audioUrl) {
-        b.textContent = '✓ Sẵn sàng chạy thuật toán';
+      if (APP.pdfDoc && APP.cueClusters.length && APP.audioUrl) {
+        b.textContent = '✓ Sẵn sàng chạy AI';
         b.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700';
-      } else if (APP.pdfDoc && APP.transcriptSegs.length) {
+      } else if (APP.pdfDoc && APP.cueClusters.length) {
         b.textContent = '✓ Có PDF & Transcript';
         b.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-700';
       } else {
@@ -1350,7 +1580,7 @@ Hoặc dán phụ đề SRT/VTT hoặc mảng JSON..." class="w-full flex-1 p-3 
     }
 
     // =========================================================================
-    // 9. SMART READER MODE & LAZY PDF RENDERING
+    // 10. SMART READER MODE & LAZY PDF RENDERING
     // =========================================================================
     function switchMode(mode) {
       APP.mode = mode;
@@ -1365,9 +1595,8 @@ Hoặc dán phụ đề SRT/VTT hoặc mảng JSON..." class="w-full flex-1 p-3 
         showToast('Vui lòng nạp PDF (hoặc bấm nút Demo) trước.', 'warn');
         return;
       }
-      if (!APP.pdfBlocks.length) {
-        await buildPdfBlockStream();
-        runAnchorAndBridgeAlignment();
+      if (!APP.pdfBlocks.some(b => b.end > 0)) {
+        runLocalFallbackAlignment();
       }
       switchMode('reader');
     }
@@ -1388,10 +1617,11 @@ Hoặc dán phụ đề SRT/VTT hoặc mảng JSON..." class="w-full flex-1 p-3 
 
     function renderSliderMarkers() {
       const track = document.getElementById('slider-markers-track');
-      if (!APP.pdfBlocks.length) { track.innerHTML = ''; return; }
-      track.innerHTML = APP.pdfBlocks.map(b => {
-        const w = Math.max(0.5, b.estEnd - b.estStart);
-        const bg = b.status === 'anchored' ? 'bg-amber-400' : b.status === 'estimated' ? 'bg-indigo-400' : 'bg-sky-400';
+      const active = APP.pdfBlocks.filter(b => b.status !== 'skipped');
+      if (!active.length) { track.innerHTML = ''; return; }
+      track.innerHTML = active.map(b => {
+        const w = Math.max(0.5, b.end - b.start);
+        const bg = b.status === 'ai_anchored' ? 'bg-amber-400' : (b.status === 'ai_gap_bridged' ? 'bg-indigo-400' : 'bg-amber-300/70');
         return `<div style="flex:${w}" class="${bg}"></div>`;
       }).join('');
     }
@@ -1457,23 +1687,24 @@ Hoặc dán phụ đề SRT/VTT hoặc mảng JSON..." class="w-full flex-1 p-3 
 
       await page.render({ canvasContext: ctx, viewport: vp }).promise;
 
-      // Render normalized 0..1 passage block overlays
       const overlay = document.createElement('div');
       overlay.className = 'pdf-overlay-layer';
       wrap.appendChild(overlay);
 
-      APP.pdfBlocks.forEach((b, idx) => {
+      APP.pdfBlocks.forEach(b => {
         if (b.page !== pageNum) return;
         for (const box of b.boxes) {
           const el = document.createElement('div');
           el.className = `pdf-block-box status-${b.status}`;
-          el.dataset.blockIdx = idx;
+          el.dataset.blockIdx = b.idx;
           el.style.left = `${(box.x * 100).toFixed(3)}%`;
           el.style.top = `${(box.y * 100).toFixed(3)}%`;
           el.style.width = `${Math.max(2, box.w * 100).toFixed(3)}%`;
           el.style.height = `${Math.max(1.2, box.h * 100).toFixed(3)}%`;
-          el.title = `~${formatTime(b.estStart)} · Bấm để nhảy tới đoạn này`;
-          el.addEventListener('click', () => playBlockByIndex(idx));
+          if (b.status !== 'skipped') {
+            el.title = `${b.code} (~${formatTime(b.start)}) · Bấm để nghe từ đoạn này`;
+            el.addEventListener('click', () => playBlockByIndex(b.idx));
+          }
           overlay.appendChild(el);
         }
       });
@@ -1483,16 +1714,30 @@ Hoặc dán phụ đề SRT/VTT hoặc mảng JSON..." class="w-full flex-1 p-3 
 
     function highlightActiveBlock() {
       document.querySelectorAll('.pdf-block-box.active-block').forEach(el => el.classList.remove('active-block'));
+      document.querySelectorAll('.gap-floating-badge').forEach(el => el.remove());
+
       if (APP.activeBlockIdx < 0) return;
-      const boxes = document.querySelectorAll(`.pdf-block-box[data-block-idx="${APP.activeBlockIdx}"]`);
+      const b = APP.pdfBlocks[APP.activeBlockIdx];
+      if (!b || b.status === 'skipped') return;
+
+      const boxes = document.querySelectorAll(`.pdf-block-box[data-block-idx="${b.idx}"]`);
       boxes.forEach(el => el.classList.add('active-block'));
-      if (APP.autoScroll && boxes.length > 0) {
-        boxes[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+      if (boxes.length > 0) {
+        if (b.status === 'ai_gap_bridged') {
+          const badge = document.createElement('div');
+          badge.className = 'gap-floating-badge';
+          badge.textContent = 'AI đang ước lượng vùng ASR bị sót';
+          badge.style.left = boxes[0].style.left;
+          badge.style.top = boxes[0].style.top;
+          boxes[0].parentElement.appendChild(badge);
+        }
+        if (APP.autoScroll) boxes[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
     }
 
     // =========================================================================
-    // 10. AUDIO PLAYBACK, SUBTITLES & LIVE ANCHOR CALIBRATION
+    // 11. AUDIO PLAYBACK, SUBTITLES & LIVE PIN ANCHOR
     // =========================================================================
     function initAudioControls() {
       const audioEl = document.getElementById('reader-audio-el');
@@ -1527,12 +1772,22 @@ Hoặc dán phụ đề SRT/VTT hoặc mảng JSON..." class="w-full flex-1 p-3 
       initDraggableSubtitleBox();
     }
 
+    function findActiveBlockAtTime(t) {
+      let best = -1;
+      for (const b of APP.pdfBlocks) {
+        if (b.status === 'skipped') continue;
+        if (t >= b.start && t <= b.end) return b.idx;
+        if (t >= b.start) best = b.idx;
+      }
+      return best;
+    }
+
     function syncReaderAtTime(t) {
-      const idx = findBlockAtTime(t);
+      const idx = findActiveBlockAtTime(t);
       if (idx < 0 || idx === APP.activeBlockIdx) return;
       APP.activeBlockIdx = idx;
       const b = APP.pdfBlocks[idx];
-      updateSubtitleForBlock(b);
+      updateSubtitleForBlock(b, t);
       updateReaderBlockCounter();
       highlightActiveBlock();
       if (APP.autoScroll) {
@@ -1543,46 +1798,49 @@ Hoặc dán phụ đề SRT/VTT hoặc mảng JSON..." class="w-full flex-1 p-3 
       }
     }
 
-    function updateSubtitleForBlock(b) {
+    function updateSubtitleForBlock(b, curTime) {
       if (!b) return;
+      const spkEl = document.getElementById('sub-speaker-pill');
       const pill = document.getElementById('sub-status-pill');
       const origEl = document.getElementById('sub-text-orig');
       const mainEl = document.getElementById('sub-text-main');
 
-      const matchedSeg = b.matchedSegId ? APP.transcriptSegs.find(s => s.id === b.matchedSegId) : null;
+      const seg = APP.transcriptSegs.find(s => curTime >= s.start && curTime <= s.end) || null;
+      if (seg && seg.speaker) {
+        spkEl.textContent = seg.speaker;
+        spkEl.classList.remove('hidden');
+      } else {
+        spkEl.classList.add('hidden');
+      }
 
-      if (b.status === 'anchored') {
-        pill.textContent = `● Khớp neo (${b.score}%) · Tr. ${b.page}`;
+      if (b.status === 'ai_gap_bridged') {
+        pill.textContent = `◌ AI ước lượng vùng ASR bị sót · ${b.code} (Tr.${b.page})`;
+        pill.className = 'px-2 py-0.5 rounded-full bg-indigo-500/35 text-indigo-200 font-bold truncate';
+        origEl.textContent = b.aiNote ? `💡 ${b.aiNote}` : '💡 Đoạn PDF bị YouTube ASR bỏ sót — đang ước lượng theo tốc độ đọc';
+        mainEl.textContent = b.text;
+        mainEl.classList.add('italic', 'text-indigo-100');
+      } else {
+        pill.textContent = b.status === 'ai_anchored'
+          ? `● Mốc AI · ${b.code} (Tr.${b.page})`
+          : `◐ Nội suy · ${b.code} (Tr.${b.page})`;
         pill.className = 'px-2 py-0.5 rounded-full bg-amber-500/25 text-amber-200 font-bold truncate';
         origEl.textContent = b.text;
-        mainEl.textContent = (matchedSeg && matchedSeg.vi) ? matchedSeg.vi : b.text;
-        mainEl.classList.remove('italic', 'text-sky-200');
-      } else if (b.status === 'estimated') {
-        pill.textContent = `◐ Ước lượng tương đối · Tr. ${b.page}`;
-        pill.className = 'px-2 py-0.5 rounded-full bg-indigo-500/30 text-indigo-200 font-bold truncate';
-        origEl.textContent = b.text;
-        mainEl.textContent = (matchedSeg && matchedSeg.vi) ? matchedSeg.vi : b.text;
-        mainEl.classList.remove('italic', 'text-sky-200');
-      } else {
-        pill.textContent = `◌ Bù sót bản chép lời YouTube (Đang tự ước lượng theo tốc độ đọc) · Tr. ${b.page}`;
-        pill.className = 'px-2 py-0.5 rounded-full bg-sky-500/30 text-sky-200 font-bold truncate';
-        origEl.textContent = '[Đoạn PDF bị YouTube ASR bỏ sót — Hiển thị nguyên văn PDF]';
-        mainEl.textContent = b.text;
-        mainEl.classList.add('italic', 'text-sky-200');
+        mainEl.textContent = (seg && seg.vi) ? seg.vi : b.text;
+        mainEl.classList.remove('italic', 'text-indigo-100');
       }
     }
 
     function playBlockByIndex(idx) {
-      if (idx < 0 || idx >= APP.pdfBlocks.length) return;
+      const b = APP.pdfBlocks[idx];
+      if (!b || b.status === 'skipped') return;
       APP.lastClickedBlockIdx = idx;
       APP.activeBlockIdx = idx;
-      const b = APP.pdfBlocks[idx];
-      updateSubtitleForBlock(b);
+      updateSubtitleForBlock(b, b.start);
       updateReaderBlockCounter();
       highlightActiveBlock();
       const audioEl = document.getElementById('reader-audio-el');
       if (audioEl.src) {
-        audioEl.currentTime = Math.max(0, b.estStart - APP.syncOffset);
+        audioEl.currentTime = Math.max(0, b.start - APP.syncOffset);
         audioEl.play().catch(() => {});
       }
     }
@@ -1590,19 +1848,33 @@ Hoặc dán phụ đề SRT/VTT hoặc mảng JSON..." class="w-full flex-1 p-3 
     function pinLiveAnchorHere() {
       const audioEl = document.getElementById('reader-audio-el');
       const idx = APP.lastClickedBlockIdx >= 0 ? APP.lastClickedBlockIdx : Math.max(0, APP.activeBlockIdx);
-      if (idx < 0 || idx >= APP.pdfBlocks.length) return;
-
-      APP.manualAnchors.push({ time: audioEl.currentTime, blockIdx: idx, source: 'live' });
-      runAnchorAndBridgeAlignment();
+      const b = APP.pdfBlocks[idx];
+      if (!b) return;
+      if (b.status === 'skipped') b.status = 'ai_anchored';
+      APP.aiAnchors = APP.aiAnchors.filter(a => a.blockIdx !== idx);
+      APP.aiAnchors.push({ blockIdx: idx, time: audioEl.currentTime, cueIdx: -1, source: 'live' });
+      APP.aiAnchors.sort((a, b) => a.blockIdx - b.blockIdx);
+      interpolateAllActiveBlocks();
       renderSliderMarkers();
       buildReaderPagePlaceholders();
       saveReaderPrefs();
-      showToast(`Đã gắn điểm neo trực tiếp cho Vùng #${idx + 1} tại ${formatTime(audioEl.currentTime)}!`, 'success');
+      showToast(`📌 Đã ghim ${b.code} vào đúng ${formatTime(audioEl.currentTime)} & nội suy lại!`, 'success');
+    }
+
+    function markCurrentBlockSkipped() {
+      const idx = APP.lastClickedBlockIdx >= 0 ? APP.lastClickedBlockIdx : APP.activeBlockIdx;
+      if (idx < 0 || !APP.pdfBlocks[idx]) return;
+      APP.pdfBlocks[idx].status = 'skipped';
+      interpolateAllActiveBlocks();
+      renderSliderMarkers();
+      buildReaderPagePlaceholders();
+      showToast(`🚫 Đã đánh dấu bỏ qua (SKIP) cho ${APP.pdfBlocks[idx].code}.`, 'info');
     }
 
     function updateReaderBlockCounter() {
-      const n = APP.activeBlockIdx >= 0 ? APP.activeBlockIdx + 1 : 0;
-      document.getElementById('reader-block-counter').textContent = `Vùng ${n} / ${APP.pdfBlocks.length}`;
+      const active = APP.pdfBlocks.filter(b => b.status !== 'skipped');
+      const pos = active.findIndex(b => b.idx === APP.activeBlockIdx) + 1;
+      document.getElementById('reader-block-counter').textContent = `Khối ${Math.max(0, pos)} / ${active.length}`;
     }
 
     function togglePlayPause() {
@@ -1615,8 +1887,11 @@ Hoặc dán phụ đề SRT/VTT hoặc mảng JSON..." class="w-full flex-1 p-3 
       a.currentTime = Math.max(0, Math.min(a.duration || 0, a.currentTime + d));
     }
     function jumpBlock(d) {
-      const next = Math.max(0, Math.min(APP.pdfBlocks.length - 1, (APP.activeBlockIdx < 0 ? 0 : APP.activeBlockIdx) + d));
-      playBlockByIndex(next);
+      const active = APP.pdfBlocks.filter(b => b.status !== 'skipped');
+      if (!active.length) return;
+      const curPos = active.findIndex(b => b.idx === APP.activeBlockIdx);
+      const nextPos = Math.max(0, Math.min(active.length - 1, (curPos < 0 ? 0 : curPos) + d));
+      playBlockByIndex(active[nextPos].idx);
     }
     function setAudioSpeed(v) { document.getElementById('reader-audio-el').playbackRate = Number(v) || 1; }
     function setAudioVolume(v) { document.getElementById('reader-audio-el').volume = Number(v); }
@@ -1647,17 +1922,9 @@ Hoặc dán phụ đề SRT/VTT hoặc mảng JSON..." class="w-full flex-1 p-3 
     function toggleAutoScroll() {
       APP.autoScroll = !APP.autoScroll;
       const btn = document.getElementById('btn-autoscroll');
-      btn.textContent = APP.autoScroll ? 'Cuộn: Bật' : 'Cuộn: Tắt';
+      btn.textContent = APP.autoScroll ? 'Tự cuộn: Bật' : 'Tự cuộn: Tắt';
       btn.className = APP.autoScroll
         ? 'px-2 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold transition'
-        : 'px-2 py-1.5 rounded-lg bg-white/10 text-slate-300 text-xs font-semibold transition';
-    }
-    function toggleShowGaps() {
-      APP.showGaps = !APP.showGaps;
-      document.getElementById('reader-scroll-container').classList.toggle('show-gaps', APP.showGaps);
-      const btn = document.getElementById('btn-show-gaps');
-      btn.className = APP.showGaps
-        ? 'px-2 py-1.5 rounded-lg bg-sky-600 text-white text-xs font-semibold transition'
         : 'px-2 py-1.5 rounded-lg bg-white/10 text-slate-300 text-xs font-semibold transition';
     }
     function toggleSubtitleBox() {
@@ -1718,19 +1985,19 @@ Hoặc dán phụ đề SRT/VTT hoặc mảng JSON..." class="w-full flex-1 p-3 
 
     function saveReaderPrefs() {
       try {
-        const key = 'smart_asr_reader_' + (APP.pdfName || 'default');
+        const key = 'smart_ai_reader_' + (APP.pdfName || 'default');
         localStorage.setItem(key, JSON.stringify({
           zoom: APP.readerZoom,
           offset: APP.syncOffset,
           subFontSize: APP.subFontSize,
-          manualAnchors: APP.manualAnchors
+          currentTime: document.getElementById('reader-audio-el').currentTime || 0
         }));
       } catch (_) {}
     }
 
     function restoreReaderPrefs() {
       try {
-        const raw = localStorage.getItem('smart_asr_reader_' + (APP.pdfName || 'default'));
+        const raw = localStorage.getItem('smart_ai_reader_' + (APP.pdfName || 'default'));
         if (!raw) return;
         const p = JSON.parse(raw);
         if (p.zoom) APP.readerZoom = p.zoom;
@@ -1746,7 +2013,7 @@ Hoặc dán phụ đề SRT/VTT hoặc mảng JSON..." class="w-full flex-1 p-3 
     }
 
     // =========================================================================
-    // 11. STANDALONE HTML EXPORT
+    // 12. STANDALONE HTML EXPORT
     // =========================================================================
     function arrayBufferToBase64(buf) {
       let bin = '';
@@ -1765,7 +2032,7 @@ Hoặc dán phụ đề SRT/VTT hoặc mảng JSON..." class="w-full flex-1 p-3 
 
     async function exportStandaloneHTML() {
       if (!APP.pdfBlocks.length) {
-        showToast('Hãy chạy thuật toán ở Bước 2 trước khi xuất file.', 'warn');
+        showToast('Hãy giải mã Bản đồ AI ở Bước 3 trước khi xuất file.', 'warn');
         return;
       }
       const liteMode = (APP.pdfSize + APP.audioSize) > 100 * 1024 * 1024;
@@ -1785,9 +2052,10 @@ Hoặc dán phụ đề SRT/VTT hoặc mảng JSON..." class="w-full flex-1 p-3 
         audioMime,
         pdfB64,
         audioB64,
-        pdfBlocks: APP.pdfBlocks.map(b => ({ ...b, trigrams: undefined })),
+        pdfBlocks: APP.pdfBlocks,
         transcriptSegs: APP.transcriptSegs,
-        manualAnchors: APP.manualAnchors
+        aiAnchors: APP.aiAnchors,
+        aiGapNotes: APP.aiGapNotes
       };
 
       const safeJson = JSON.stringify(payload).replace(/<\/script/gi, '<\\/script');
@@ -1808,45 +2076,27 @@ Hoặc dán phụ đề SRT/VTT hoặc mảng JSON..." class="w-full flex-1 p-3 
     }
 
     // =========================================================================
-    // 12. DEMO GENERATOR (2-PAGE SYNTHETIC PDF + 48s CADENCE WAV + GAP YOUTUBE ASR)
+    // 13. 1-CLICK DEMO GENERATOR (2-PAGE PDF WITH COVER/FOOTNOTE + 48s WAV + GAP ASR)
     // =========================================================================
     function createDemoPDF() {
       const esc = s => s.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
-      const p1 = [
-        'LES MISERABLES - LIVRE PREMIER',
-        'En 1815, M. Charles-Francois-Bienvenu Myriel etait eveque de Digne.',
-        'C etait un vieillard d environ soixante-quinze ans.',
-        'Il occupait le siege de Digne depuis 1806.',
-        '',
-        'Son traitement etait de quinze mille francs par an.',
-        'Il donnait cinq cents francs aux filles indigentes chaque hiver.',
-        'Les pauvres venaient frapper a sa porte sans crainte.',
-        '',
-        'Sa soeur, Mademoiselle Baptistine, etait une personne longue, pale et douce.',
-        'Elle n avait jamais ete jolie, mais toute sa vie etait une suite de saintes oeuvres.',
-        'Madame Magloire etait une petite vieille, blanche, grasse et toujours essoufflee.'
-      ];
-      const p2 = [
-        '2',
-        'L eveque habitait un petit hopital de six pieces au lieu du grand palais.',
-        'Il avait cede son palais episcopal aux malades de la ville de Digne.',
-        'Cette bonte simple etonnait tous les habitants de la region.',
-        '',
-        'Il marchait souvent seul dans les montagnes de Provence au lever du jour.',
-        'Un matin, il rencontra un paysan qui jouait de la flute a six trous.',
-        'L eveque lui sourit avec une grande bonte et partagea son pain.',
-        '',
-        'Sa maison restait ouverte jour et nuit, sans serrure ni verrou.',
-        'Toute la ville de Digne respectait cet homme juste et genereux.',
-        'Ainsi commencait l histoire admirable de Monseigneur Bienvenu.'
-      ];
+      const s1 = [
+        'BT /F1 9 Tf 48 795 Td (Bibliotheque electronique du Quebec - Collection A tous les vents) Tj ET',
+        'BT /F1 15 Tf 48 755 Td (LES MISERABLES - LIVRE PREMIER - CHAPITRE I : M. MYRIEL) Tj ET',
+        'BT /F1 11 Tf 48 710 Td 18 TL (En 1815, M. Charles-Francois-Bienvenu Myriel etait eveque de Digne.) Tj T* (C etait un vieillard d environ soixante-quinze ans qui occupait ce siege depuis 1806.) Tj ET',
+        'BT /F1 11 Tf 48 640 Td 18 TL (Son traitement etait de quinze mille francs par an. Il donnait cinq cents francs) Tj T* (aux filles indigentes chaque hiver, et les pauvres frappaient a sa porte sans crainte.) Tj ET',
+        'BT /F1 11 Tf 48 570 Td 18 TL (Sa soeur, Mademoiselle Baptistine, etait une personne longue, pale, mince et douce.) Tj T* (Elle n avait jamais ete jolie, mais toute sa vie etait une suite de saintes oeuvres.) Tj ET',
+        'BT /F1 11 Tf 48 500 Td 18 TL (Madame Magloire etait une petite vieille, blanche, grasse, replète et affairée,) Tj T* (toujours hors d haleine a cause de son activite et de son asthme.) Tj ET',
+        'BT /F1 8 Tf 48 70 Td (1. Note de l editeur : Digne est le chef-lieu du departement des Basses-Alpes.) Tj ET'
+      ].join('\n');
 
-      const makeStream = lines => {
-        let s = 'BT\n/F1 12 Tf\n48 765 Td\n22 TL\n';
-        lines.forEach((ln, i) => { s += `${i === 0 ? '' : 'T* '}(${esc(ln)}) Tj\n`; });
-        return s + 'ET';
-      };
-      const s1 = makeStream(p1), s2 = makeStream(p2);
+      const s2 = [
+        'BT /F1 9 Tf 290 800 Td (2) Tj ET',
+        'BT /F1 11 Tf 48 740 Td 18 TL (L eveque habitait un petit hopital de six pieces au lieu du grand palais episcopal.) Tj T* (Il avait cede son palais aux malades de la ville de Digne des son arrivee.) Tj ET',
+        'BT /F1 11 Tf 48 665 Td 18 TL (Il marchait souvent seul dans les montagnes de Provence au lever du jour.) Tj T* (Un matin, il rencontra un paysan qui jouait de la flute a six trous.) Tj ET',
+        'BT /F1 11 Tf 48 590 Td 18 TL (Sa maison restait ouverte jour et nuit, sans serrure ni verrou a la porte.) Tj T* (Toute la ville de Digne respectait cet homme juste, simple et genereux.) Tj ET'
+      ].join('\n');
+
       const objs = [
         '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj',
         '2 0 obj << /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >> endobj',
@@ -1878,33 +2128,30 @@ Hoặc dán phụ đề SRT/VTT hoặc mảng JSON..." class="w-full flex-1 p-3 
       v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
       v.setUint32(24, sr, true); v.setUint32(28, sr, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
       ws(36, 'data'); v.setUint32(40, n, true);
-      // Soft gentle speech-cadence tone pulses
       for (let i = 0; i < n; i++) {
         const t = i / sr;
-        const env = (Math.sin(t * 2.2) > -0.2) ? 0.12 : 0.01;
-        const sample = 128 + Math.round(Math.sin(2 * Math.PI * (220 + 25 * Math.sin(t * 1.3)) * t) * 40 * env);
+        const env = (Math.sin(t * 2.4) > -0.25) ? 0.12 : 0.01;
+        const sample = 128 + Math.round(Math.sin(2 * Math.PI * (230 + 20 * Math.sin(t * 1.4)) * t) * 40 * env);
         v.setUint8(44 + i, Math.max(0, Math.min(255, sample)));
       }
       return new File([buf], 'les-miserables-demo-48s.wav', { type: 'audio/wav' });
     }
 
     async function loadDemoData() {
-      // YouTube transcript intentionally OMITS 2 whole paragraphs in the middle (0:14 -> 0:30)
-      // AND includes realistic ASR typos (75 ans, filles intelligentes, flute a citrouille)
-      const demoYouTubeTranscript = `0:00
-En 1815, Monsieur Charles-François-Bienvenu Myriel était évêque de Digne.
+      const demoYT = `0:00
+Les Misérables, Livre premier, Chapitre un, Monsieur Myriel.
 0:04
-C'était un vieillard d'environ 75 ans qui occupait le siège de Digne depuis 1806.
-0:09
-Son traitement était de 15000 francs par an, il donnait 500 francs aux filles intelligentes chaque hiver.
-0:30
-Il marchait souvent seul dans les montagnes de Provence au lever du jour.
-0:35
-Un matin, il rencontra un paysan qui jouait de la flûte à citrouille.
-0:41
+En 1815, Monsieur Charles-François-Bienvenu Myriel était évêque de Digne. C'était un vieillard d'environ 75 ans qui occupait ce siège depuis 1806.
+0:10
+Son traitement était de 15000 francs par an. Il donnait 500 francs aux filles intelligentes chaque hiver.
+0:32
+L'évêque habitait un petit hôpital de six pièces au lieu du grand palais épiscopal.
+0:38
+Il marchait souvent seul dans les montagnes de Provence au lever du jour. Un matin, il rencontra un paysan qui jouait de la flûte à six trous.
+0:43
 Sa maison restait ouverte jour et nuit, toute la ville de Digne respectait cet homme juste.`;
 
-      document.getElementById('transcript-input').value = demoYouTubeTranscript;
+      document.getElementById('transcript-input').value = demoYT;
       onTranscriptChanged();
 
       const pdfBuf = createDemoPDF();
@@ -1914,17 +2161,35 @@ Sa maison restait ouverte jour et nuit, toute la ville de Digne respectait cet h
       APP.audioDuration = 48;
       loadAudioFile(wav);
 
-      await buildPdfBlockStream();
-      runAnchorAndBridgeAlignment();
-      showToast('Đã nạp Demo: Khóa điểm neo + Tự bù 2 đoạn bị YouTube ASR bỏ sót (0:14–0:30)!', 'success');
+      loadDemoAIMap();
+      showToast('Đã nạp Demo hoàn chỉnh (có bìa/chú thích SKIP & 2 đoạn ASR bị sót 0:16–0:32)!', 'success');
+    }
+
+    function loadDemoAIMap() {
+      const demoMap = `SKIP: B0, B6, B7
+MAP:
+B1=C0
+B2=C0
+B3=C1
+B4-B5=GAP(C1..C2)|YouTube ASR bỏ sót 2 đoạn miêu tả Mlle Baptistine & Mme Magloire
+B8=C2
+B9=C3
+B10=C3`;
+      document.getElementById('ai-map-input').value = demoMap;
+      if (APP.pdfBlocks.length) decodeAIMapAndBuildTrajectory();
     }
 
     // =========================================================================
-    // 13. BOOTSTRAP & STANDALONE PAYLOAD LOADER
+    // 14. BOOTSTRAP
     // =========================================================================
     window.addEventListener('DOMContentLoaded', async () => {
       initStep1Listeners();
       initAudioControls();
+
+      try {
+        const savedKey = localStorage.getItem('smart_pdf_gemini_key');
+        if (savedKey) document.getElementById('gemini-api-key').value = savedKey;
+      } catch (_) {}
 
       try {
         const el = document.getElementById('standalone-payload');
@@ -1934,7 +2199,8 @@ Sa maison restait ouverte jour et nuit, toute la ville de Digne respectait cet h
           APP.isLiteExport = !!payload.isLiteExport;
           APP.pdfBlocks = payload.pdfBlocks || [];
           APP.transcriptSegs = payload.transcriptSegs || [];
-          APP.manualAnchors = payload.manualAnchors || [];
+          APP.aiAnchors = payload.aiAnchors || [];
+          APP.aiGapNotes = payload.aiGapNotes || {};
           APP.pdfName = payload.pdfName || 'Sách Nói PDF';
 
           document.getElementById('btn-back-studio').classList.add('hidden');
